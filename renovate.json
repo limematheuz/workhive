@@ -3,6 +3,8 @@
   "extends": ["config:recommended"],
   "description": "Keep WorkHive dependencies, runtimes, container images, and CI actions current through reviewable pull requests.",
   "timezone": "Europe/Madrid",
+  "npm": { "minimumReleaseAge": "7 days" },
+  "minimumReleaseAgePackageManagerSync": true,
   "schedule": ["before 06:00 on Monday"],
   "enabledManagers": [
     "npm",
