@@ -10,7 +10,7 @@ SHARDS = 3
 shard = int(os.environ["TEST_SHARD"])
 if not 0 <= shard < SHARDS:
     raise SystemExit("Invalid backend test shard")
-files = sorted(Path("tests").rglob("test_*.py"))
+files = sorted({*Path("tests").rglob("test_*.py"), *Path("tests").rglob("*_test.py")})
 selected = [
     str(path) for path in files
     if int.from_bytes(hashlib.sha256(str(path).encode()).digest()[:8], "big") % SHARDS == shard
