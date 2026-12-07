@@ -14,7 +14,7 @@ overrides:
   postcss: 8.5.23
   sharp: 0.35.5
   source-map-js: 1.2.2
-  eslint-import-resolver-typescript: 4.4.5
+  eslint-import-resolver-typescript: 4.4.6
   semver: 7.8.5
   cross-spawn@7: 7.1.1
   minimatch@10: 11.0.10
