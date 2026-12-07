@@ -18,7 +18,7 @@ test("buildCalendarEvents marks past tasks via shared helper and status classes"
     assert.match(source, /isCalendarEventPast/);
     assert.match(source, /workhive-calendar-event-past/);
     assert.match(source, /workhive-calendar-event-\$\{normalizedStatus\}/);
-    assert.match(source, /backgroundColor: "transparent"/);
+    assert.match(source, /color: "transparent"/);
 });
 
 test("calendar soft palette avoids the reference gym pastel colors", () => {
@@ -37,7 +37,7 @@ test("calendar board keeps event size contract and past styling hooks", () => {
 
     assert.match(css, /workhive-calendar-event-past/);
     assert.match(css, /border-left: 4px solid/);
-    assert.match(board, /eventClassNames/);
+    assert.match(board, /eventClass=/);
     assert.match(content, /px-2\.5 py-2/);
     assert.doesNotMatch(content, /border-l-2 border-white/);
 });

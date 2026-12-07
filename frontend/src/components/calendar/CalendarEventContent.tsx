@@ -1,4 +1,4 @@
-import type { EventContentArg } from "@fullcalendar/core";
+import type { EventDisplayInfo } from "@fullcalendar/react";
 import { CheckCircle2, Hammer, TriangleAlert } from "lucide-react";
 import type { TaskStatus } from "@/types/task";
 
@@ -13,7 +13,7 @@ export interface CalendarEventProps {
 export function CalendarEventContent({
     eventInfo,
 }: {
-    eventInfo: EventContentArg;
+    eventInfo: EventDisplayInfo;
 }) {
     const props = eventInfo.event.extendedProps as CalendarEventProps;
     const StatusIcon = props.status === "completed"

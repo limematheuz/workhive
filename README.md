@@ -99,8 +99,12 @@ desarrollo solo publica `localhost:3000` y `localhost:8000`; PostgreSQL conserva
 la configuración de puerto que ya tuviera tu contenedor local.
 
 El Compose conserva las credenciales de tu `backend/.env` fuera de Git y usa la
-PostgreSQL local ya configurada allí. Stripe, AWS, correo, Google Calendar y
-VeriFactu se desactivan durante este arranque. Docker Desktop muestra todo bajo
+PostgreSQL local ya configurada allí. Stripe, AWS, Google Calendar y VeriFactu
+se desactivan durante este arranque. El formulario de contacto permanece desactivado
+por defecto. Para probarlo con un servidor SMTP autorizado, configura
+`EMAIL_ENABLED=true`, `CONTACT_FORM_ENABLED=true`, `SMTP_HOST`, `SMTP_FROM_EMAIL`
+y `CONTACT_RECIPIENT_EMAIL` en `backend/.env` o en
+`~/.config/workhive/smtp.env`. Docker Desktop muestra todo bajo
 un único grupo `workhive`: `workhive_pgdata` es la base de datos existente;
 `workhive_backend_data` conserva los medios locales; y
 `workhive_frontend_node_modules` y `workhive_frontend_next` son cachés
@@ -124,7 +128,7 @@ pueda ejecutar contenedores Linux.
 
 El desarrollo nativo sigue disponible para quien necesite depurar fuera de
 contenedores, pero no es el camino de equipo. Requiere gestionar una PostgreSQL
-propia, Python `3.12.13`, Node 22 y pnpm `11.19.0` mediante Corepack, además de
+propia, Python `3.15.2`, Node 26 y pnpm `12.26.0` mediante Corepack, además de
 configurar los `.env` locales. Después se usan `backend/dev.sh` y `pnpm dev` en
 `frontend/`. `workhiveup` es un atajo personal de zsh y no forma parte del flujo
 documentado ni soportado.
@@ -281,8 +285,12 @@ development stack publishes only `localhost:3000` and `localhost:8000`;
 PostgreSQL keeps whatever port configuration the existing local container had.
 
 The development Compose keeps your `backend/.env` credentials outside Git and
-uses the existing local PostgreSQL configured there. Stripe, AWS, email, Google
-Calendar, and VeriFactu are disabled for this start. Docker Desktop shows one
+uses the existing local PostgreSQL configured there. Stripe, AWS, Google Calendar,
+and VeriFactu are disabled for this start. The contact form is disabled by
+default. To test it with an authorized SMTP server, configure `EMAIL_ENABLED=true`,
+`CONTACT_FORM_ENABLED=true`, `SMTP_HOST`, `SMTP_FROM_EMAIL`, and
+`CONTACT_RECIPIENT_EMAIL` in `backend/.env` or `~/.config/workhive/smtp.env`.
+Docker Desktop shows one
 `workhive` group: `workhive_pgdata` is the existing database;
 `workhive_backend_data` retains local media; and
 `workhive_frontend_node_modules` and `workhive_frontend_next` are recreable
@@ -305,7 +313,7 @@ Linux containers.
 
 Native development remains available when debugging outside containers is
 needed, but it is not the team path. It requires a developer-managed PostgreSQL
-instance, Python `3.12.13`, Node 22, and pnpm `11.19.0` through Corepack, plus
+instance, Python `3.15.2`, Node 26, and pnpm `12.26.0` through Corepack, plus
 local `.env` configuration. Then use `backend/dev.sh` and `pnpm dev` from
 `frontend/`. `workhiveup` is a personal zsh shortcut and is not part of the
 documented or supported workflow.

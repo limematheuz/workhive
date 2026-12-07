@@ -21,7 +21,6 @@ services:
       CORS_ORIGINS: http://localhost:3000
       TRUSTED_HOSTS: localhost,127.0.0.1,backend,testserver
       FORCE_HTTPS: "false"
-      CONTACT_FORM_ENABLED: "false"
       ACCOUNT_REQUEST_NOTIFICATIONS_ENABLED: "false"
       BILLING_ENABLED: "false"
       SUBSCRIPTION_ENFORCEMENT_ENABLED: "false"

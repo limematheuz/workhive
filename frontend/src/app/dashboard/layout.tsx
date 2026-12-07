@@ -45,6 +45,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
     // Check if onboarding should be shown
     useEffect(() => {
         if (!user || loading || isPartnerPortal || isClientPortal) return;
+        let cancelled = false;
 
         // Accounts and admin permissions are provisioned by WorkHive.
         if (!shouldShowCompanyOnboarding(user)) {
@@ -55,12 +56,15 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
         const forced = localStorage.getItem(`workhive_onboarding_forced_${user.id}`) === "true";
 
         if (forced) {
-            queueMicrotask(() => setShowOnboarding(true));
-            return;
+            queueMicrotask(() => {
+                if (!cancelled) setShowOnboarding(true);
+            });
+            return () => { cancelled = true; };
         }
 
         CompanyService.getCompany(user.company_id)
             .then((company) => {
+                if (cancelled) return;
                 if (company.onboarding_completed) {
                     localStorage.setItem(userOnboardingKey, "true");
                     setShowOnboarding(false);
@@ -70,6 +74,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
                 setShowOnboarding(true);
             })
             .catch(() => {});
+        return () => { cancelled = true; };
     }, [user, loading, isClientPortal, isPartnerPortal]);
 
     const handleLogout = async () => {

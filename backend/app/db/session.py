@@ -1,12 +1,18 @@
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker, declarative_base
 from sqlalchemy.pool import NullPool
 from app.core.config import settings
 
 engine_options: dict[str, object] = {"pool_pre_ping": True}
+database_url = make_url(settings.sync_database_url)
 if settings.use_null_pool:
     engine_options["poolclass"] = NullPool
-else:
+elif not (
+    database_url.get_backend_name() == "sqlite"
+    and (database_url.database in (None, "", ":memory:")
+         or database_url.query.get("mode") == "memory")
+):
     engine_options.update(
         {
             "pool_size": settings.DATABASE_POOL_SIZE,

@@ -1,14 +1,14 @@
-FROM node:22-alpine AS dependencies
+FROM node:26-slim AS dependencies
 
-RUN corepack enable
+COPY --from=ghcr.io/pnpm/pnpm:12.26.0 /opt/pnpm/pnpm /usr/local/bin/pnpm
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
-FROM node:22-alpine AS builder
+FROM node:26-slim AS builder
 
-RUN corepack enable
+COPY --from=ghcr.io/pnpm/pnpm:12.26.0 /opt/pnpm/pnpm /usr/local/bin/pnpm
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_OPTIONS=--max-old-space-size=1024
@@ -27,7 +27,7 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 RUN pnpm build
 
-FROM node:22-alpine AS runner
+FROM node:26-slim AS runner
 
 WORKDIR /app
 ENV NODE_ENV=production
@@ -35,8 +35,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
-RUN addgroup --system --gid 1001 nodejs \
-    && adduser --system --uid 1001 nextjs
+RUN groupadd --system --gid 1001 nodejs \
+    && useradd --system --uid 1001 --gid nodejs nextjs
 
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./

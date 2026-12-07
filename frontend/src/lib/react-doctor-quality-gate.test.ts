@@ -45,7 +45,7 @@ test("React Doctor blocks newly introduced findings without blocking historical 
     assert.match(workflow, /directory: frontend/);
     assert.match(workflow, /blocking: warning/);
     assert.match(workflow, /scope: changed/);
-    assert.match(workflow, /version: "0\.9\.12"/);
+    assert.match(workflow, /version: "0\.9\.23"/);
     assert.doesNotMatch(workflow, /continue-on-error/);
 });
 

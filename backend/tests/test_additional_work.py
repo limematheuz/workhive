@@ -1,4 +1,4 @@
-
+from datetime import datetime, timedelta, timezone
 from tests.test_client_permission_authorization import _bootstrap_admin, _company, _headers
 from test_service_contracts import _client, _location, _accepted_quote
 from app.models.task_item import TaskItem
@@ -15,7 +15,7 @@ def test_additional_request_accepted_price_once_and_tenant_boundary(client, db):
     item = client.post(base, headers=headers, json={"title":"Cristales adicionales","location_id":site["id"]})
     assert item.status_code == 201, item.text
     detail = f"{base}/{item.json()['id']}"
-    schedule = {"starts_at":"2026-11-30T09:00:00Z"}
+    schedule = {"starts_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()}
     assert client.post(detail+"/schedule", headers=headers, json=schedule).status_code == 409
     quote = _accepted_quote(client, headers, customer["id"])
     linked = client.put(detail+"/quote", headers=headers, json={"quote_id":quote["id"]})

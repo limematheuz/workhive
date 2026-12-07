@@ -168,7 +168,7 @@ services:
       retries: 12
 
   caddy:
-    image: caddy:2.10-alpine
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
     environment:
       APP_DOMAIN: ${APP_DOMAIN}
