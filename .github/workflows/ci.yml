@@ -18,9 +18,13 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend tests
+    name: Backend shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
 
     services:
       postgres:
@@ -130,7 +134,20 @@ jobs:
         run: alembic upgrade head
 
       - name: Run backend tests
-        run: pytest -q
+        env:
+          TEST_SHARD: ${{ matrix.shard }}
+        run: python ../scripts/run-backend-shard.py
+
+  backend-gate:
+    name: Backend tests
+    needs: backend
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every backend shard
+        env:
+          BACKEND_RESULT: ${{ needs.backend.result }}
+        run: test "$BACKEND_RESULT" = success
 
   frontend:
     name: Frontend checks
