@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import packageMetadata from "./package.json";
 
 const nextConfig: NextConfig = {
+  agentRules: false,
   poweredByHeader: false,
   output: "standalone",
   distDir: process.env.NEXT_DIST_DIR || ".next",

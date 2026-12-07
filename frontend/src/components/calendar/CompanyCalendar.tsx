@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import FullCalendar from "@fullcalendar/react";
+import type { CalendarRef } from "@fullcalendar/react";
 import type {
-    EventClickArg,
-    EventDropArg,
-} from "@fullcalendar/core";
-import type { EventResizeDoneArg } from "@fullcalendar/interaction";
+    EventClickInfo,
+    EventDropInfo,
+    EventResizeDoneInfo,
+} from "@fullcalendar/react";
 import { CloudOff, ShieldAlert } from "lucide-react";
 
 import { formatLocalCalendarDay, getTaskCalendarRange } from "@/lib/company-calendar";
@@ -50,7 +50,7 @@ export function CompanyCalendar({
     currentUser,
     onTasksChanged,
 }: CompanyCalendarProps) {
-    const calendarRef = useRef<FullCalendar | null>(null);
+    const calendarRef = useRef<CalendarRef | null>(null);
     const { dict, locale } = useDictionary();
     const calendarDict = dict.calendar;
     const canView = canViewCompanyCalendar(currentUser);
@@ -151,7 +151,7 @@ export function CompanyCalendar({
     };
 
     const persistEventTime = async (
-        event: EventDropArg["event"],
+        event: EventDropInfo["event"],
         revert: () => void,
     ) => {
         const taskId = Number(event.id);
@@ -182,7 +182,7 @@ export function CompanyCalendar({
         }
     };
 
-    const handleEventClick = (eventInfo: EventClickArg) => {
+    const handleEventClick = (eventInfo: EventClickInfo) => {
         eventInfo.jsEvent.preventDefault();
         const taskId = Number(eventInfo.event.id);
         const task = tasks.find((item) => item.id === taskId);
@@ -245,7 +245,7 @@ export function CompanyCalendar({
                         if (!canEdit) return arg.revert();
                         void persistEventTime(arg.event, arg.revert);
                     }}
-                    onEventResize={(arg: EventResizeDoneArg) => {
+                    onEventResize={(arg: EventResizeDoneInfo) => {
                         if (!canEdit) return arg.revert();
                         void persistEventTime(arg.event, arg.revert);
                     }}

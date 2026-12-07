@@ -10,8 +10,9 @@ export function useNotificationSnapshot<T>(context: string | null, read: (readCo
     const activeContext = useRef<string | null>(null);
     const version = useRef(0);
     useEffect(() => {
+        const requestVersion = version;
         activeContext.current = context;
-        return () => { activeContext.current = null; version.current++; };
+        return () => { activeContext.current = null; requestVersion.current++; };
     }, [context]);
 
     const load = useCallback(async () => {

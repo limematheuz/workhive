@@ -966,18 +966,18 @@ body.light-mode input:focus, body.light-mode textarea:focus, body.light-mode sel
 }
 
 /* WorkHive task calendar */
-.workhive-fullcalendar .fc {
-  --fc-page-bg-color: transparent;
-  --fc-neutral-bg-color: var(--dialog-control-bg);
-  --fc-border-color: var(--border-color);
-  --fc-today-bg-color: color-mix(in srgb, var(--accent-color) 12%, transparent);
-  --fc-now-indicator-color: #ef4444;
-  --fc-small-font-size: 0.72rem;
+.workhive-fullcalendar {
+  --fc-classic-background: var(--bg-card);
+  --fc-classic-foreground: var(--text-main);
+  --fc-classic-muted-foreground: var(--text-muted);
+  --fc-classic-border: var(--border-color);
+  --fc-classic-today: color-mix(in srgb, var(--accent-color) 12%, transparent);
+  --fc-classic-now: #ef4444;
   color: var(--text-main);
   font-family: var(--font-sans);
 }
 
-.workhive-fullcalendar .fc-scrollgrid {
+.workhive-fullcalendar .workhive-calendar-view {
   overflow: hidden;
   border-color: var(--border-color);
   border-radius: 1.25rem;
@@ -985,36 +985,25 @@ body.light-mode input:focus, body.light-mode textarea:focus, body.light-mode sel
   box-shadow: 0 18px 45px var(--shadow-color);
 }
 
-.workhive-fullcalendar .fc-theme-standard td,
-.workhive-fullcalendar .fc-theme-standard th {
-  border-color: var(--border-color);
-}
-
-.workhive-fullcalendar .fc-col-header-cell {
+.workhive-fullcalendar .workhive-calendar-day-header {
   background: var(--dialog-control-bg);
   padding: 0.35rem 0;
 }
 
-.workhive-fullcalendar .fc-col-header-cell-cushion,
-.workhive-fullcalendar .fc-timegrid-axis-cushion,
-.workhive-fullcalendar .fc-timegrid-slot-label-cushion {
+.workhive-fullcalendar .workhive-calendar-day-header,
+.workhive-fullcalendar .workhive-calendar-slot-header {
   color: var(--text-muted);
   font-size: 0.68rem;
   font-weight: 800;
   text-transform: uppercase;
 }
 
-.workhive-fullcalendar .fc-timegrid-slot {
+.workhive-fullcalendar .workhive-calendar-slot {
   background: var(--bg-card);
   height: 2.55rem;
 }
 
-.workhive-fullcalendar .fc-timegrid-event-harness {
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
-.workhive-fullcalendar .fc-timegrid-event {
+.workhive-fullcalendar .workhive-calendar-item {
   border-radius: 0.55rem !important;
   border: none !important;
   border-left: 4px solid var(--workhive-event-accent, var(--accent-color)) !important;
@@ -1094,52 +1083,27 @@ body.light-mode input:focus, body.light-mode textarea:focus, body.light-mode sel
   letter-spacing: 0.08em;
 }
 
-.workhive-fullcalendar .fc-timegrid-event:hover {
+.workhive-fullcalendar .workhive-calendar-item:hover {
   box-shadow: 0 10px 24px var(--shadow-color);
   transform: translateY(-1px);
 }
 
-.workhive-fullcalendar .fc-timegrid-event:active {
+.workhive-fullcalendar .workhive-calendar-item:active {
   cursor: grabbing;
 }
 
-.workhive-fullcalendar .fc-event-main {
-  color: inherit;
-}
-
-.workhive-fullcalendar .fc-daygrid-event {
-  border: none !important;
-  border-left: 3px solid var(--workhive-event-accent, var(--accent-color)) !important;
-  border-radius: 0.4rem !important;
-}
-
-.workhive-fullcalendar .fc-timegrid-now-indicator-line {
+.workhive-fullcalendar .workhive-calendar-now-indicator {
   border-color: #ef4444;
   border-width: 2px 0 0;
 }
 
-.workhive-fullcalendar .fc-timegrid-now-indicator-arrow {
-  border-color: #ef4444;
-  border-top-color: transparent;
-  border-bottom-color: transparent;
-}
-
-.workhive-fullcalendar .fc-v-event {
-  border-width: 0;
-}
-
 @media (max-width: 767px) {
-  .workhive-fullcalendar .fc-timegrid-slot {
+  .workhive-fullcalendar .workhive-calendar-slot {
     height: 3rem;
   }
 
-  .workhive-fullcalendar .fc-timegrid-axis {
-    width: 2.75rem;
-  }
-
-  .workhive-fullcalendar .fc-col-header-cell-cushion,
-  .workhive-fullcalendar .fc-timegrid-axis-cushion,
-  .workhive-fullcalendar .fc-timegrid-slot-label-cushion {
+  .workhive-fullcalendar .workhive-calendar-day-header,
+  .workhive-fullcalendar .workhive-calendar-slot-header {
     font-size: 0.62rem;
   }
 }

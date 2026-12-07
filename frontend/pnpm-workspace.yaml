@@ -1,6 +1,7 @@
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - "@next/swc-*"
+  - "minimatch@11.0.10"
 trustPolicy: no-downgrade
 blockExoticSubdeps: true
 
@@ -15,6 +16,8 @@ overrides:
   source-map-js: 1.2.2
   eslint-import-resolver-typescript: 4.4.5
   semver: 7.8.5
+  cross-spawn@7: 7.1.1
+  minimatch@10: 11.0.10
 
 ignoredBuiltDependencies:
   - sharp

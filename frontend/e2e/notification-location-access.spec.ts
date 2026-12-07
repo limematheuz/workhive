@@ -38,7 +38,9 @@ test("notification location revocation or permission lookup failure clears cache
         state.allowed = true;
         state.failAccess = false;
         await page.getByRole("button", { name: "Notifications", exact: true }).click();
+        const locationsResponse = page.waitForResponse(response => new URL(response.url()).pathname.replace(/\/$/, "") === "/api/v1/locations");
         await page.getByRole("button", { name: "Notifications", exact: true }).click();
+        await (await locationsResponse).finished();
         await expect(page.getByText("QA sede autorizada", { exact: true })).toBeVisible();
     }
     expect(state.writes).toEqual([]);

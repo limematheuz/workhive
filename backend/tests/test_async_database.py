@@ -1,4 +1,6 @@
 import os
+import subprocess
+import sys
 
 import pytest
 from sqlalchemy import text
@@ -7,6 +9,27 @@ from sqlalchemy.pool import NullPool, StaticPool
 
 from app.core.database_url import to_async_database_url
 from app.db.async_session import async_session_scope
+
+
+@pytest.mark.parametrize(
+    "database_url",
+    [
+        "sqlite://",
+        "sqlite:///:memory:",
+        "sqlite:///file:workhive-test?mode=memory&cache=shared&uri=true",
+    ],
+)
+def test_memory_sqlite_engines_start_with_default_pool(database_url):
+    env = os.environ.copy()
+    env.update(DATABASE_URL=database_url, DATABASE_USE_NULL_POOL="false")
+    result = subprocess.run(
+        [sys.executable, "-c", "import app.db.session; import app.db.async_session"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.parametrize(

@@ -109,8 +109,8 @@ function assertFrontendServiceBoundary() {
 
 function assertRuntimeVersionContract() {
     const nodeVersion = readFileSync(resolve(repositoryRoot, ".nvmrc"), "utf8").trim();
-    if (nodeVersion !== "22") {
-        throw new Error(`.nvmrc must stay on the supported Node 22 line, found ${nodeVersion || "empty"}`);
+    if (nodeVersion !== "26") {
+        throw new Error(`.nvmrc must stay on the supported Node 26 line, found ${nodeVersion || "empty"}`);
     }
 }
 

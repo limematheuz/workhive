@@ -1,32 +1,37 @@
 "use client";
 
 import { RefObject } from "react";
-import FullCalendar from "@fullcalendar/react";
-import dayGridPlugin from "@fullcalendar/daygrid";
-import interactionPlugin, { EventResizeDoneArg } from "@fullcalendar/interaction";
-import timeGridPlugin from "@fullcalendar/timegrid";
+import FullCalendar, { type CalendarRef } from "@fullcalendar/react";
+import themePlugin from "@fullcalendar/react/themes/classic";
+import "@fullcalendar/react/skeleton.css";
+import "@fullcalendar/react/themes/classic/theme.css";
+import "@fullcalendar/react/themes/classic/palette.css";
+import dayGridPlugin from "@fullcalendar/react/daygrid";
+import interactionPlugin from "@fullcalendar/react/interaction";
+import timeGridPlugin from "@fullcalendar/react/timegrid";
 import type {
-    DatesSetArg,
-    EventClickArg,
-    EventDropArg,
+    DatesSetInfo,
+    EventClickInfo,
+    EventDropInfo,
     EventInput,
-} from "@fullcalendar/core";
-import esLocale from "@fullcalendar/core/locales/es";
+    EventResizeDoneInfo,
+} from "@fullcalendar/react";
+import esLocale from "@fullcalendar/react/locales/es";
 
 import {
     CalendarEventContent,
 } from "./CalendarEventContent";
 
 type CalendarBoardProps = {
-    calendarRef: RefObject<FullCalendar | null>;
+    calendarRef: RefObject<CalendarRef | null>;
     calendarView: string;
     locale: string;
     canEdit: boolean;
     events: EventInput[];
-    onDatesSet: (arg: DatesSetArg) => void;
-    onEventClick: (eventInfo: EventClickArg) => void;
-    onEventDrop: (arg: EventDropArg) => void;
-    onEventResize: (arg: EventResizeDoneArg) => void;
+    onDatesSet: (arg: DatesSetInfo) => void;
+    onEventClick: (eventInfo: EventClickInfo) => void;
+    onEventDrop: (arg: EventDropInfo) => void;
+    onEventResize: (arg: EventResizeDoneInfo) => void;
 };
 
 export function CalendarBoard({
@@ -44,7 +49,7 @@ export function CalendarBoard({
         <div className="workhive-fullcalendar">
             <FullCalendar
                 ref={calendarRef}
-                plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
+                plugins={[themePlugin, timeGridPlugin, dayGridPlugin, interactionPlugin]}
                 initialView={calendarView}
                 locale={locale === "es" ? esLocale : "en"}
                 firstDay={1}
@@ -58,7 +63,12 @@ export function CalendarBoard({
                 slotMinTime="00:00:00"
                 slotMaxTime="24:00:00"
                 slotDuration="00:30:00"
-                slotLabelInterval="01:00"
+                slotHeaderInterval="01:00"
+                dayHeaderClass="workhive-calendar-day-header"
+                slotHeaderClass="workhive-calendar-slot-header"
+                slotLaneClass="workhive-calendar-slot"
+                nowIndicatorLineClass="workhive-calendar-now-indicator"
+                viewClass="workhive-calendar-view"
                 scrollTime="08:00:00"
                 height="auto"
                 expandRows
@@ -68,12 +78,12 @@ export function CalendarBoard({
                 events={events}
                 datesSet={onDatesSet}
                 eventContent={(eventInfo) => <CalendarEventContent eventInfo={eventInfo} />}
-                eventClassNames={(arg) => {
+                eventClass={(arg) => {
                     const end = arg.event.end ?? arg.event.start;
                     if (end && end.getTime() < Date.now()) {
-                        return ["workhive-calendar-event-past"];
+                        return "workhive-calendar-item workhive-calendar-event-past";
                     }
-                    return [];
+                    return "workhive-calendar-item";
                 }}
                 eventClick={onEventClick}
                 eventDrop={onEventDrop}

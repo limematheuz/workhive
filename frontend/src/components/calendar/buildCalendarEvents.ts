@@ -1,4 +1,4 @@
-import type { EventInput } from "@fullcalendar/core";
+import type { EventInput } from "@fullcalendar/react";
 
 import { formatLocalCalendarDay, getTaskCalendarRange } from "@/lib/company-calendar";
 import { parseChecklistItems, parseTaskAssigneeIds } from "@/lib/format";
@@ -50,15 +50,14 @@ export function buildCalendarEvents(
             end: range.allDay ? formatLocalCalendarDay(range.end) : range.end.toISOString(),
             allDay: range.allDay,
             durationEditable: !range.allDay,
-            backgroundColor: "transparent",
-            borderColor: "transparent",
-            textColor: "inherit",
-            classNames: [
+            color: "transparent",
+            contrastColor: "inherit",
+            className: [
                 "workhive-calendar-event",
                 `workhive-calendar-event-${normalizedStatus}`,
                 ...(isExternal ? ["workhive-calendar-event-external"] : []),
                 ...(isPast ? ["workhive-calendar-event-past"] : []),
-            ],
+            ].join(" "),
             extendedProps: {
                 locationName: locationName(task.location_id),
                 userName: taskWorkerNames(task),
