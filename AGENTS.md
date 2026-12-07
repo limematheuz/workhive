@@ -61,6 +61,8 @@ Platform instructions and the user's current request still take precedence. When
 
 ## Validation
 
+- Before pushing a branch or opening or updating a pull request, run the applicable checks below locally, including the relevant dependency audit and a frozen-lockfile installation when dependencies or lockfiles change. Fix failures before publishing; report any check that cannot run and its blocker.
+- After CI runs, inspect failed or unexpectedly skipped checks, fix their causes without weakening the checks, and rerun the affected local checks before updating the pull request.
 - Run backend tests for backend behavior changes.
 - Run frontend tests, type checking, linting, build, and the project doctor command when frontend code changes.
 - Run the repository architecture checks after structural changes and after extracting responsibilities from oversized modules.
