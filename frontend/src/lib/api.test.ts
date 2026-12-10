@@ -388,3 +388,52 @@ test("a csrf retry from another identity cannot replay a mutation or reset its t
         assert.equal(hasActiveMutations(), false);
     } finally { restoreBrowser(); }
 });
+
+test("concurrent identical GET reads share one fetch and clone responses independently", async () => {
+    const browser = installBrowser("/dashboard");
+    browser.sessionStorage.setItem("workhive_user_cache:v1", JSON.stringify({ id: 1, company_id: 11 }));
+    let release!: (response: Response) => void;
+    let calls = 0;
+    globalThis.fetch = async () => {
+        calls++;
+        return new Promise<Response>((resolve) => { release = resolve; });
+    };
+
+    const first = apiFetch("/api/v1/shared-read");
+    const second = apiFetch("/api/v1/shared-read");
+    release(jsonResponse({ ok: true, count: 42 }));
+
+    try {
+        const [resA, resB] = await Promise.all([first, second]);
+        assert.equal(calls, 1);
+        assert.deepEqual(await resA.json(), { ok: true, count: 42 });
+        assert.deepEqual(await resB.json(), { ok: true, count: 42 });
+    } finally { restoreBrowser(); }
+});
+
+test("concurrent POST mutations and distinct GET URLs never share inflight reads", async () => {
+    const browser = installBrowser("/dashboard");
+    browser.sessionStorage.setItem("workhive_user_cache:v1", JSON.stringify({ id: 1, company_id: 11 }));
+    browser.sessionStorage.setItem("workhive_csrf_token", "token-1");
+    const calls: Array<{ url: string; method: string }> = [];
+    globalThis.fetch = async (url: string | URL | Request, init?: RequestInit) => {
+        calls.push({ url: String(url), method: (init?.method || "GET").toUpperCase() });
+        return jsonResponse({ ok: true });
+    };
+
+    try {
+        await Promise.all([
+            apiFetch("/api/v1/shared-action", { method: "POST", body: "{}" }),
+            apiFetch("/api/v1/shared-action", { method: "POST", body: "{}" }),
+        ]);
+        assert.equal(calls.length, 2);
+
+        calls.length = 0;
+        await Promise.all([
+            apiFetch("/api/v1/read-a"),
+            apiFetch("/api/v1/read-b"),
+        ]);
+        assert.equal(calls.length, 2);
+        assert.deepEqual(calls.map((entry) => entry.url), ["/api/v1/read-a", "/api/v1/read-b"]);
+    } finally { restoreBrowser(); }
+});
