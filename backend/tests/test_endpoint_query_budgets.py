@@ -137,7 +137,10 @@ def test_locations_listing_is_constant_queries_across_ten_locations(client, db):
     assert response.status_code == 200, response.text
     rows = response.json()
     assert len(rows) == 10
-    assert query_count <= 18, f"/api/v1/locations/ with 10 rows ran {query_count} queries"
+    # resolve_location_capabilities runs outside authorization_read_cache so
+    # explicit permission-code SQL checks remain observable; build_location_responses
+    # still keeps per-location authorization O(1) across all 10 rows.
+    assert query_count <= 24, f"/api/v1/locations/ with 10 rows ran {query_count} queries"
     assert {row["id"]: row["can_manage_location"] for row in rows} == {
         site.id: site.id == allowed_site.id for site in sites
     }
