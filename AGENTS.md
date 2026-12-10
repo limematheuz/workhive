@@ -61,12 +61,14 @@ Platform instructions and the user's current request still take precedence. When
 
 ## Performance
 
-- Authorization and summary reads must resolve the principal, memberships, entitlements, and grants once per request; never call a policy resolver inside a per-capability or per-row loop without a request-scoped read context, and cover new summary or list endpoints with a bounded-query test.
+- Authorization, identity, and summary reads (`/users/me`, `*/access`, workspace summaries) sit on the critical path and must resolve the principal, memberships, entitlements, and grants once per request; never call a policy or feature resolver inside a per-capability or per-row loop without a request-scoped read context.
+- List response builders (`build_*_responses`) must keep query counts `O(1)` with respect to row count and never issue per-item authorization or feature queries; cover summary and list endpoints with bounded-query regression tests.
 - Shared layout components (headers, sidebars, providers, notification panels) must not trigger redundant full-list reloads across screens; load heavy detail feeds on demand where possible and reuse shared in-flight reads instead of duplicating identical requests.
-- Never depend on whole mutable entity or context objects (such as `user`) in data-fetching `useEffect` hooks; depend on stable primitive identifiers.
-- Background polling must pause while hidden, avoid intervals below 5 seconds outside justified live operational views, and never duplicate active real-time invalidations.
-- Local Docker development configuration must mirror production connection pooling so concurrency bottlenecks are visible early, and container health checks must probe lightweight endpoints rather than SSR-rendered pages.
-- Before publishing shared layout or summary changes, verify the live request count and latency when opening a dashboard screen.
+- Never depend on whole mutable entity or context objects (such as `user`) in data-fetching `useEffect` or `useCallback` hooks; depend on stable primitive identifiers or read latest fields via `useEffectEvent`.
+- Parallelize independent frontend reads with `Promise.all` / `Promise.allSettled` instead of sequential `await` waterfalls.
+- Route recurring background refreshes through `useBackgroundPolling` (paired with real-time invalidation where available) rather than raw `setInterval` timers, pausing while hidden and avoiding intervals below 5 seconds outside justified live operational views.
+- Local Docker development configuration must mirror production connection pooling so concurrency bottlenecks surface early, and container health checks must probe lightweight static endpoints rather than SSR-rendered pages.
+- Before publishing shared layout, identity, or summary changes, verify live request counts, SQL query counts, and latency across affected dashboard routes.
 
 ## Validation
 
