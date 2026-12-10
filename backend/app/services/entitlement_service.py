@@ -70,29 +70,36 @@ def _value_from_override(override: CompanyEntitlementOverride) -> EntitlementVal
 def resolve_effective_entitlements(
     db: Session, company: Company, *, now: datetime | None = None
 ) -> EffectiveEntitlements:
-    current_time = now or _utcnow()
-    subscription = entitlement_repo.get_latest_company_subscription(
-        db, company_id=company.id
-    )
-    if subscription and subscription.plan:
-        values = {
-            item.code: _value_from_entitlement(item)
-            for item in subscription.plan.entitlements
-        }
-        plan_code = subscription.plan.code
-        source = "subscription"
-    else:
-        plan_code = legacy_plan_code(company.subscription_plan)
-        values = default_plan_values(plan_code)
-        source = "legacy_subscription"
-    seen_codes: set[str] = set()
-    for override in entitlement_repo.list_active_overrides(
-        db, company_id=company.id, now=current_time
-    ):
-        if override.code not in seen_codes:
-            values[override.code] = _value_from_override(override)
-            seen_codes.add(override.code)
-    return EffectiveEntitlements(plan_code=plan_code, values=values, source=source)
+    def _load() -> EffectiveEntitlements:
+        current_time = now or _utcnow()
+        subscription = entitlement_repo.get_latest_company_subscription(
+            db, company_id=company.id
+        )
+        if subscription and subscription.plan:
+            values = {
+                item.code: _value_from_entitlement(item)
+                for item in subscription.plan.entitlements
+            }
+            plan_code = subscription.plan.code
+            source = "subscription"
+        else:
+            plan_code = legacy_plan_code(company.subscription_plan)
+            values = default_plan_values(plan_code)
+            source = "legacy_subscription"
+        seen_codes: set[str] = set()
+        for override in entitlement_repo.list_active_overrides(
+            db, company_id=company.id, now=current_time
+        ):
+            if override.code not in seen_codes:
+                values[override.code] = _value_from_override(override)
+                seen_codes.add(override.code)
+        return EffectiveEntitlements(plan_code=plan_code, values=values, source=source)
+
+    if now is None:
+        from app.services.authorization_read_cache import cached_authz_read
+
+        return cached_authz_read(db, ("effective_entitlements", company.id), _load)
+    return _load()
 
 
 def entitlement_value(

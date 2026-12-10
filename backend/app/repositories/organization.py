@@ -503,6 +503,54 @@ def list_permission_scope_ids(
     return sorted({scope_id for (scope_id,) in query.all()})
 
 
+def list_active_permission_scope_rows(
+    db: Session,
+    *,
+    company_id: int,
+    membership_id: int,
+) -> list[tuple[str, bool, str, str, int]]:
+    """Load all active permission scopes for a membership in one query."""
+
+    return list(
+        db.query(
+            PermissionDefinition.code,
+            PermissionProfile.is_system,
+            PermissionProfile.name,
+            MembershipPermissionProfileScope.scope_type,
+            MembershipPermissionProfileScope.scope_id,
+        )
+        .join(
+            MembershipPermissionProfileAssignment,
+            MembershipPermissionProfileAssignment.id
+            == MembershipPermissionProfileScope.profile_assignment_id,
+        )
+        .join(
+            PermissionProfile,
+            PermissionProfile.id
+            == MembershipPermissionProfileAssignment.permission_profile_id,
+        )
+        .join(
+            PermissionProfilePermission,
+            PermissionProfilePermission.permission_profile_id == PermissionProfile.id,
+        )
+        .join(
+            PermissionDefinition,
+            PermissionDefinition.id
+            == PermissionProfilePermission.permission_definition_id,
+        )
+        .filter(
+            MembershipPermissionProfileScope.company_id == company_id,
+            MembershipPermissionProfileAssignment.company_id == company_id,
+            MembershipPermissionProfileAssignment.company_membership_id
+            == membership_id,
+            MembershipPermissionProfileAssignment.is_active.is_(True),
+            PermissionProfile.is_active.is_(True),
+            PermissionDefinition.is_active.is_(True),
+        )
+        .all()
+    )
+
+
 def list_location_ids_for_organization_scopes(
     db: Session,
     *,
