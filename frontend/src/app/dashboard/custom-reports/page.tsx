@@ -17,12 +17,13 @@ export default function CustomReportsPage() {
     const [draft, setDraft] = useState<ReportInput>(() => ({ name: "Mi informe", kind: "work", columns: ["id", "title", "location", "status"], starts_on: new Date().toISOString().slice(0, 8) + "01", ends_on: new Date().toISOString().slice(0, 10), location_id: null }));
     const [saved, setSaved] = useState<SavedReport[]>([]), [sites, setSites] = useState<Location[]>([]), [data, setData] = useState<ReportResult | null>(null);
     const [current, setCurrent] = useState<ReportInput | null>(null), [savedId, setSavedId] = useState<number | null>(null), [offset, setOffset] = useState(0), [busy, setBusy] = useState(false), [error, setError] = useState("");
-    useEffect(() => { let active = true; if (user)
+    const userScope = user ? `${user.id}:${user.company_id ?? "none"}` : null;
+    useEffect(() => { let active = true; if (userScope)
         Promise.all([reportRequest<SavedReport[]>(), LocationService.getLocations()]).then(([reports, locations]) => { if (active) {
             setSaved(reports);
             setSites(locations);
         } }).catch(e => { if (active)
-            setError(e.message); }); return () => { active = false; }; }, [user]);
+            setError(e.message); }); return () => { active = false; }; }, [userScope]);
     async function run(input: ReportInput, start = 0, id: number | null = null) { setBusy(true); setError(""); try {
         const result = await reportRequest<ReportResult>("/run?offset=" + start, input);
         setData(result);

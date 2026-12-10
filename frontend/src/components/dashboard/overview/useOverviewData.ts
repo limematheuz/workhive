@@ -22,6 +22,9 @@ export function useOverviewData(user: User, taskIds: string) {
     const [time, setTime] = useState(() => loading<TaskWorkDetailedSummary[]>([]));
     const generation = useRef<object | null>(null);
     const queryKey = `${user.id}:${user.company_id}:${taskIds}`;
+    const allowTime = canManageTime(user);
+    const allowAdmin = canAdministerCompany(user);
+    const allowQuality = canViewQuality(user);
     const [loadedKey, setLoadedKey] = useState("");
     const reload = useCallback(async () => {
         const request = {};
@@ -31,18 +34,18 @@ export function useOverviewData(user: User, taskIds: string) {
             catch (error) { if (request === generation.current) set({ value: fallback, state: overviewResourceFailureState(error) }); }
         };
         await Promise.all([
-            canManageTime(user) ? read(() => WorkSessionService.getActiveCompanySessions(), [], setSessions) : Promise.resolve(setSessions({ value: [], state: "denied" })),
-            read(() => canAdministerCompany(user)
+            allowTime ? read(() => WorkSessionService.getActiveCompanySessions(), [], setSessions) : Promise.resolve(setSessions({ value: [], state: "denied" })),
+            read(() => allowAdmin
                 ? collectPaginated((skip, limit) => UserService.getUsers(skip, limit))
                 : UserService.getAssignableUsers(), [], setUsers),
-            canViewQuality(user) ? read(async () => {
+            allowQuality ? read(async () => {
                 const access = await QualityService.getAccess();
                 if (!access.sections.incidents.can_read) { if (request === generation.current) setIncidents({ value: [], state: "denied" }); return null; }
                 return QualityService.getIncidents();
             }, null, result => { if (result.value !== null) setIncidents({ ...result, value: result.value }); else if (result.state === "error") setIncidents({ value: [], state: "error" }); }) : Promise.resolve(setIncidents({ value: [], state: "denied" })),
-            canManageTime(user) ? read(() => WorkSessionService.getTaskDetailedSummaries(taskIds ? taskIds.split(",").map(Number) : []), [], setTime) : Promise.resolve(setTime({ value: [], state: "denied" })),
+            allowTime ? read(() => WorkSessionService.getTaskDetailedSummaries(taskIds ? taskIds.split(",").map(Number) : []), [], setTime) : Promise.resolve(setTime({ value: [], state: "denied" })),
         ]);
-    }, [user, taskIds]);
+    }, [allowAdmin, allowQuality, allowTime, taskIds]);
 
     useEffect(() => {
         const timer = window.setTimeout(() => {

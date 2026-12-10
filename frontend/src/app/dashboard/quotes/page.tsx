@@ -96,6 +96,8 @@ function QuotesWorkspace({ user }: { user: User }) {
         });
     }, [workspaceKey]);
 
+    const companyId = user?.company_id ?? null;
+
     useEffect(() => {
         if (!canViewQuotes) return;
         let cancelled = false;
@@ -103,7 +105,7 @@ function QuotesWorkspace({ user }: { user: User }) {
         const load = async () => {
             const [clientsResult, companyResult] = await Promise.allSettled([
                 ClientService.getClients(true, `quotes:${workspaceKey}:clients`),
-                user.company_id ? CompanyService.getCompany(user.company_id) : Promise.resolve(null),
+                companyId ? CompanyService.getCompany(companyId) : Promise.resolve(null),
             ]);
             if (cancelled) return;
             if (clientsResult.status === "fulfilled") {
@@ -117,7 +119,7 @@ function QuotesWorkspace({ user }: { user: User }) {
         return () => {
             cancelled = true;
         };
-    }, [canViewQuotes, user, workspaceKey]);
+    }, [canViewQuotes, companyId, workspaceKey]);
 
     const loadQuotes = useCallback(async (options?: { silent?: boolean }) => {
         if (!canViewQuotes) return;

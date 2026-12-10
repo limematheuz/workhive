@@ -172,10 +172,12 @@ export default function ClientsPage() {
     const canReadClients = access?.can_read_clients === true;
     const canManageClients = access?.can_manage_clients === true;
     const canViewClientFinancials = canViewFinance(user) && Boolean(user?.company_id);
+    const hasUser = Boolean(user);
+    const userScope = user ? `${user.id}:${user.company_id ?? "none"}` : null;
     const deletingClientRef = useRef<Client | null>(null);
 
     const loadClients = useCallback(async () => {
-        if (userLoading || !user) return;
+        if (userLoading || !userScope) return;
         const isInitialLoad = !hasLoadedRef.current;
         if (isInitialLoad) setPageState("loading", true);
 
@@ -211,13 +213,13 @@ export default function ClientsPage() {
             hasLoadedRef.current = true;
             setPageState("loading", false);
         }
-    }, [canViewClientFinancials, dict.clients.workspace.load_error, setPageState, user, userLoading]);
+    }, [canViewClientFinancials, dict.clients.workspace.load_error, setPageState, userLoading, userScope]);
 
     useEffect(() => {
-        if (userLoading || !user) return;
+        if (userLoading || !hasUser) return;
         const timeoutId = window.setTimeout(() => void loadClients(), 0);
         return () => window.clearTimeout(timeoutId);
-    }, [loadClients, user, userLoading]);
+    }, [hasUser, loadClients, userLoading]);
 
     useBackgroundPolling(
         loadClients,

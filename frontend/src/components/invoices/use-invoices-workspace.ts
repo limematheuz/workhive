@@ -74,6 +74,8 @@ export function useInvoicesWorkspace() {
     };
     const canViewInvoices = canViewFinance(user);
     const canManageInvoices = canManageFinance(user);
+    const hasUser = Boolean(user);
+    const userScope = user ? `${user.id}:${user.company_id ?? "none"}` : null;
     const activeView: "invoices"|"jobs"=canManageInvoices&&searchParams.get("view")==="jobs"?"jobs":"invoices";
     const setActiveView=(view:"invoices"|"jobs")=>{
         const query=new URLSearchParams(searchParams.toString());query.set("view",view);
@@ -81,7 +83,7 @@ export function useInvoicesWorkspace() {
     };
 
     const loadInvoices = useCallback(async () => {
-        if (userLoading || !user || !canViewInvoices) return;
+        if (userLoading || !userScope || !canViewInvoices) return;
         try {
             setLoading(true);
             const [data, clientsData] = await Promise.all([
@@ -99,21 +101,23 @@ export function useInvoicesWorkspace() {
         } finally {
             setLoading(false);
         }
-    }, [canViewInvoices, clients.length, dict.invoices.error_load, selectedClientId, selectedStatus, user, userLoading]);
+    }, [canViewInvoices, clients.length, dict.invoices.error_load, selectedClientId, selectedStatus, userLoading, userScope]);
 
     useEffect(() => {
-        if (userLoading || !user || !canViewInvoices) return;
+        if (userLoading || !hasUser || !canViewInvoices) return;
         startTransition(() => void loadInvoices());
-    }, [canViewInvoices, loadInvoices, user, userLoading]);
+    }, [canViewInvoices, hasUser, loadInvoices, userLoading]);
 
     const jobsLoadedRef = useRef(false);
     const loadInvoiceableTasks = useCallback(async (options?: { silent?: boolean }) => {
-        if (userLoading || !user || !canManageInvoices) return;
+        if (userLoading || !userScope || !canManageInvoices) return;
         const showLoader = !options?.silent && !jobsLoadedRef.current;
         try {
             if (showLoader) setLoadingJobs(true);
-            const jobs = await InvoiceService.getCompletedJobs();
-            const refreshedClients = await ClientService.getClients(true).catch(() => null);
+            const [jobs, refreshedClients] = await Promise.all([
+                InvoiceService.getCompletedJobs(),
+                ClientService.getClients(true).catch(() => null),
+            ]);
             if (refreshedClients) setClients((previous) => mergeClientsIfChanged(previous, refreshedClients));
             setInvoiceableTasks((previous) => mergeInvoiceableTasksIfChanged(previous, mapCompletedJobsToTasks(jobs)));
             jobsLoadedRef.current = true;
@@ -123,12 +127,12 @@ export function useInvoicesWorkspace() {
         } finally {
             setLoadingJobs(false);
         }
-    }, [canManageInvoices, dict.invoices.error_load, user, userLoading]);
+    }, [canManageInvoices, dict.invoices.error_load, userLoading, userScope]);
 
     useEffect(() => {
-        if (activeView !== "jobs" || userLoading || !user || !canManageInvoices) return;
+        if (activeView !== "jobs" || userLoading || !hasUser || !canManageInvoices) return;
         startTransition(() => void loadInvoiceableTasks());
-    }, [activeView, canManageInvoices, loadInvoiceableTasks, user, userLoading]);
+    }, [activeView, canManageInvoices, hasUser, loadInvoiceableTasks, userLoading]);
 
     const getClientName = (clientId: number) => clients.find((client) => client.id === clientId)?.name || `Client ID: ${clientId}`;
     const getStatusText = (status: Invoice["status"]) => getInvoiceStatusText(status, dict.invoices);

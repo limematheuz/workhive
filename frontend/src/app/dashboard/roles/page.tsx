@@ -43,12 +43,14 @@ export default function RolesAdminPage() {
         }
     }, [dict.roles.toast_error_load]);
 
+    const isPlatformAdmin = isPlatformSuperadmin(user);
+
     useEffect(() => {
-        if (userLoading || !isPlatformSuperadmin(user)) return;
+        if (userLoading || !isPlatformAdmin) return;
         startTransition(() => {
             void fetchRoles();
         });
-    }, [fetchRoles, user, userLoading]);
+    }, [fetchRoles, isPlatformAdmin, userLoading]);
 
     if (!userLoading && !isPlatformSuperadmin(user)) {
         redirect("/dashboard");

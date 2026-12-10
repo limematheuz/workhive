@@ -62,13 +62,15 @@ export default function PlatformIntegrationsPage() {
         }
     }, [labels.load_error, workspaceKey]);
 
+    const isPlatformAdmin = isPlatformSuperadmin(user);
+
     useEffect(() => {
-        if (userLoading || !isPlatformSuperadmin(user)) return;
+        if (userLoading || !isPlatformAdmin) return;
         const timer = window.setTimeout(() => {
             void loadStatus();
         }, 0);
         return () => window.clearTimeout(timer);
-    }, [loadStatus, user, userLoading]);
+    }, [isPlatformAdmin, loadStatus, userLoading]);
 
     if (!userLoading && !isPlatformSuperadmin(user)) {
         redirect("/dashboard");

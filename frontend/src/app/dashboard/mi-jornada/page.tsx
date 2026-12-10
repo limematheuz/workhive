@@ -17,11 +17,13 @@ export default function OfflineDayPage() {
     const [savedAt,setSavedAt] = useState("");
     const [message,setMessage] = useState("");
     const [busy,setBusy] = useState(false);
+    const userId = user?.id;
+    const companyId = user?.company_id;
     useEffect(() => {
-        if(!user?.company_id) return;
-        void cachedDay(user.id,user.company_id).then(day=>{setTasks(day.tasks);setQueue(day.queue);setSavedAt(day.savedAt);}).catch(e=>setMessage(e.message));
+        if(!userId || !companyId) return;
+        void cachedDay(userId, companyId).then(day=>{setTasks(day.tasks);setQueue(day.queue);setSavedAt(day.savedAt);}).catch(e=>setMessage(e.message));
         if("serviceWorker" in navigator) navigator.serviceWorker.register("/workhive-offline.js",{scope:"/dashboard/mi-jornada"}).catch(() => setMessage("No se pudo preparar la apertura sin conexión."));
-    },[user?.id,user?.company_id,user]);
+    },[userId, companyId]);
     async function downloadDay() {
         if(!user) return;
         setBusy(true);setMessage("");

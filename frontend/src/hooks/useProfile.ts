@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useState, useEffect, useEffectEvent, useMemo } from "react";
+import { startTransition, useState, useEffect, useEffectEvent, useCallback, useMemo } from "react";
 import { useUser } from "@/lib/user-context";
 import { useDictionary } from "@/lib/dictionary-context";
 import { UserService } from "@/services/user.service";
@@ -13,6 +13,9 @@ import { WorkSessionService } from "@/services/work-session.service";
 import { Invoice } from "@/types/invoice";
 import { getErrorMessage } from "@/lib/errors";
 import { canManageTime, canViewCompanyTasks, canViewFinance, canViewLocations, isExternalPortalRole, isPlatformSuperadmin } from "@/domain/access/roles";
+import { useBackgroundPolling } from "@/hooks/useBackgroundPolling";
+import { useRealtimeInvalidation } from "@/hooks/useRealtimeEvents";
+import { POLL_INTERVALS } from "@/lib/polling";
 import type { CompanyExpense } from "@/types/company";
 import { buildCompanyTaskStats } from "@/lib/operations-analytics";
 
@@ -309,15 +312,27 @@ export function useProfile() {
         }
     };
 
+    const profileScope = user ? `${user.id}:${user.company_id ?? "none"}:${user.role?.name ?? "none"}` : null;
+
     const loadProfileDataEvent = useEffectEvent(() => {
         void loadProfileData();
     });
 
     useEffect(() => {
-        if (user) {
+        if (profileScope) {
             startTransition(() => loadProfileDataEvent());
         }
-    }, [user]);
+    }, [profileScope]);
+
+    const refreshActiveTeam = useCallback(async () => {
+        if (!canViewActiveTeam) return;
+        try {
+            const data = await WorkSessionService.getActiveCompanySessions();
+            setActiveCompanySessions(data);
+        } catch {
+            setActiveCompanySessions([]);
+        }
+    }, [canViewActiveTeam]);
 
     useEffect(() => {
         if (!canViewActiveTeam) {
@@ -325,21 +340,28 @@ export function useProfile() {
             return;
         }
         let cancelled = false;
-        const loadActiveTeam = async () => {
-            try {
-                const data = await WorkSessionService.getActiveCompanySessions();
+        void WorkSessionService.getActiveCompanySessions()
+            .then((data) => {
                 if (!cancelled) setActiveCompanySessions(data);
-            } catch {
+            })
+            .catch(() => {
                 if (!cancelled) setActiveCompanySessions([]);
-            }
-        };
-        void loadActiveTeam();
-        const interval = window.setInterval(loadActiveTeam, 5000);
+            });
         return () => {
             cancelled = true;
-            window.clearInterval(interval);
         };
     }, [canViewActiveTeam]);
+
+    useBackgroundPolling(
+        () => {
+            if (canViewActiveTeam) return refreshActiveTeam();
+        },
+        POLL_INTERVALS.liveWork,
+        POLL_INTERVALS.realtimeSafety,
+    );
+    useRealtimeInvalidation(["live-work"], () => {
+        if (canViewActiveTeam) void refreshActiveTeam();
+    });
 
     // Mapping of Location ID -> Name to render human-readable names
     const locationsMap = useMemo(() => {

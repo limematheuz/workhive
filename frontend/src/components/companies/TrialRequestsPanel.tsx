@@ -111,15 +111,17 @@ export function TrialRequestsPanel() {
         }
     }, []);
 
+    const isPlatformAdmin = isPlatformSuperadmin(user);
+
     useEffect(() => {
-        if (!isPlatformSuperadmin(user)) {
+        if (!isPlatformAdmin) {
             startTransition(() => setLoading(false));
             return;
         }
         startTransition(() => {
             void loadRequests();
         });
-    }, [loadRequests, user]);
+    }, [isPlatformAdmin, loadRequests]);
 
     if (!isPlatformSuperadmin(user)) {
         return null;
