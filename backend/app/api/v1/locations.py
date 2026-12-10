@@ -18,6 +18,7 @@ from app.services import (
 )
 from app.models.user import User
 from app.services import location_access_service
+from app.services.authorization_read_cache import authorization_read_cache
 from app.services.user_scope import is_platform_superadmin, scoped_company_id
 
 router = APIRouter()
@@ -33,20 +34,21 @@ async def read_locations(
         return []
 
     def operation(sync_db: Session):
-        permitted_location_ids, work_manage_location_ids, _ = organization_authorization_service.resolve_location_capabilities(
-            sync_db, current_user, read_capability="locations.read", manage_capability="work.manage"
-        )
-        locations = location_service.get_locations(
-            sync_db,
-            scoped_company_id(current_user),
-            client_id,
-            skip,
-            limit,
-            permitted_location_ids,
-        )
-        return location_response_service.build_location_responses(
-            sync_db, current_user, locations, work_manage_location_ids=work_manage_location_ids,
-        )
+        with authorization_read_cache(sync_db):
+            permitted_location_ids, work_manage_location_ids, _ = organization_authorization_service.resolve_location_capabilities(
+                sync_db, current_user, read_capability="locations.read", manage_capability="work.manage"
+            )
+            locations = location_service.get_locations(
+                sync_db,
+                scoped_company_id(current_user),
+                client_id,
+                skip,
+                limit,
+                permitted_location_ids,
+            )
+            return location_response_service.build_location_responses(
+                sync_db, current_user, locations, work_manage_location_ids=work_manage_location_ids,
+            )
 
     return await db.run_sync(operation)
 

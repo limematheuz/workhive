@@ -2,6 +2,7 @@ from datetime import datetime,timezone
 from fastapi import HTTPException
 from app.models.internal_request import InternalRequest
 from app.repositories import internal_request as repo,staff_account as account_repo,staff as staff_repo
+from app.services.authorization_read_cache import authorization_read_cache
 from app.services.organization_authorization_service import has_capability,require_capability
 from app.services.user_scope import require_company_context
 from app.services.entitlement_service import require_company_feature,company_feature_enabled
@@ -19,13 +20,14 @@ def serialize(row):
 
 
 def choices(db,user):
-    company=require_company_context(user)
-    if has_capability(db,user,"labor_costs.manage") or has_capability(db,user,"inventory.manage"):
-        people=staff_repo.list_staff(db,company)
-    else:
-        person=account_repo.own_employee(db,company,user.id)
-        people=[person] if person else []
-    return [dict(id=p.id,name=p.name) for p in people]
+    with authorization_read_cache(db):
+        company=require_company_context(user)
+        if has_capability(db,user,"labor_costs.manage") or has_capability(db,user,"inventory.manage"):
+            people=staff_repo.list_staff(db,company)
+        else:
+            person=account_repo.own_employee(db,company,user.id)
+            people=[person] if person else []
+        return [dict(id=p.id,name=p.name) for p in people]
 
 
 def create(db,user,payload):
@@ -42,17 +44,18 @@ def create(db,user,payload):
 
 
 def list_requests(db,user,review=False):
-    company=require_company_context(user)
-    rows=repo.rows(db,company)
-    if review:
-        kinds=set()
-        if has_capability(db,user,"labor_costs.manage"):kinds|=LABOR_KINDS
-        if has_capability(db,user,"inventory.manage"):kinds|=RESOURCE_KINDS
-        if not kinds:raise HTTPException(403,"No puedes revisar solicitudes.")
-        rows=rows.filter(InternalRequest.kind.in_(kinds))
-    else:
-        rows=rows.filter(InternalRequest.created_by==user.id)
-    return [serialize(r) for r in rows.order_by(InternalRequest.id.desc())]
+    with authorization_read_cache(db):
+        company=require_company_context(user)
+        rows=repo.rows(db,company)
+        if review:
+            kinds=set()
+            if has_capability(db,user,"labor_costs.manage"):kinds|=LABOR_KINDS
+            if has_capability(db,user,"inventory.manage"):kinds|=RESOURCE_KINDS
+            if not kinds:raise HTTPException(403,"No puedes revisar solicitudes.")
+            rows=rows.filter(InternalRequest.kind.in_(kinds))
+        else:
+            rows=rows.filter(InternalRequest.created_by==user.id)
+        return [serialize(r) for r in rows.order_by(InternalRequest.id.desc())]
 
 
 def decide(db,user,item_id,payload):
@@ -78,7 +81,8 @@ def decide(db,user,item_id,payload):
 
 
 def access(db,user):
-    company=require_company_context(user);kinds=[]
-    if company_feature_enabled(db,company_id=company,code="features.hr"):kinds.extend(sorted(LABOR_KINDS))
-    if company_feature_enabled(db,company_id=company,code="features.inventory"):kinds.extend(sorted(RESOURCE_KINDS))
-    return dict(kinds=kinds,can_review=company_feature_enabled(db,company_id=company,code="features.approvals") and (has_capability(db,user,"labor_costs.manage") or has_capability(db,user,"inventory.manage")))
+    with authorization_read_cache(db):
+        company=require_company_context(user);kinds=[]
+        if company_feature_enabled(db,company_id=company,code="features.hr"):kinds.extend(sorted(LABOR_KINDS))
+        if company_feature_enabled(db,company_id=company,code="features.inventory"):kinds.extend(sorted(RESOURCE_KINDS))
+        return dict(kinds=kinds,can_review=company_feature_enabled(db,company_id=company,code="features.approvals") and (has_capability(db,user,"labor_costs.manage") or has_capability(db,user,"inventory.manage")))

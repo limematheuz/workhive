@@ -4,6 +4,7 @@ from app.models.document_register import RegisteredDocument,DocumentRevision
 from app.models.audit_log import AuditLog
 from app.repositories import document_register as repo
 from app.services import document_register_policy as policy,document_register_content as content,document_register_storage as storage
+from app.services.authorization_read_cache import authorization_read_cache
 from app.services.storage_service import get_object_storage
 from app.services.entitlement_service import company_feature_enabled
 
@@ -24,23 +25,24 @@ def describe(db,row,owner,manage=False):
 
 
 def read(db,user,owner_type=None,owner_id=None,search="",company_id=None,offset=0):
-    company=policy.company_context(db,user,company_id)
-    allowed,managed,choices=policy.scopes(db,user,company)
-    if owner_type:
-        allowed={kind:ids if kind==owner_type else [] for kind,ids in allowed.items()}
-    if owner_id:
-        allowed={kind:[owner_id] if owner_id in ids else [] for kind,ids in allowed.items()}
-    names={(kind,item.id):item for kind,rows in choices.items() for item in rows}
-    documents=repo.records(db,company,allowed)
-    revisions=repo.revisions(db,[r.id for r in documents]);signatures=repo.signatures(db,[r.id for r in revisions])
-    publish_enabled=company_feature_enabled(db,company_id=company,code="features.client_portal")
-    rows=[content.response(r,revisions,signatures,names[r.owner_type,r.owner_id].name,r.owner_id in managed[r.owner_type],publish_enabled and r.owner_id in managed[r.owner_type] and (r.owner_type=="client" or r.owner_type=="location" and names[r.owner_type,r.owner_id].client_id is not None)) for r in documents]
-    for kind in ("staff","location"):
-        rows.extend(content.legacy(item,kind,names[kind,item.employee_id if kind=="staff" else item.location_id],(item.employee_id if kind=="staff" else item.location_id) in managed[kind]) for item in repo.legacy_sources(db,company,kind,allowed[kind]))
-    if search:rows=[r for r in rows if search.casefold() in (r["title"]+" "+r["owner_name"]+" "+r["document_type"]).casefold()]
-    owners={plural:[dict(id=r.id,name=r.name,can_manage=r.id in managed[kind]) for r in choices[kind]] for kind,plural in (("client","clients"),("location","locations"),("staff","staff"))}
-    rows.sort(key=lambda r:(r["title"].casefold(),r["owner_type"],r["owner_id"],r["id"] or 0,r["source_id"] or 0))
-    return dict(records=rows[offset:offset+100],has_more=len(rows)>offset+100,offset=offset,owners=owners,statement=content.CONSENT)
+    with authorization_read_cache(db):
+        company=policy.company_context(db,user,company_id)
+        allowed,managed,choices=policy.scopes(db,user,company)
+        if owner_type:
+            allowed={kind:ids if kind==owner_type else [] for kind,ids in allowed.items()}
+        if owner_id:
+            allowed={kind:[owner_id] if owner_id in ids else [] for kind,ids in allowed.items()}
+        names={(kind,item.id):item for kind,rows in choices.items() for item in rows}
+        documents=repo.records(db,company,allowed)
+        revisions=repo.revisions(db,[r.id for r in documents]);signatures=repo.signatures(db,[r.id for r in revisions])
+        publish_enabled=company_feature_enabled(db,company_id=company,code="features.client_portal")
+        rows=[content.response(r,revisions,signatures,names[r.owner_type,r.owner_id].name,r.owner_id in managed[r.owner_type],publish_enabled and r.owner_id in managed[r.owner_type] and (r.owner_type=="client" or r.owner_type=="location" and names[r.owner_type,r.owner_id].client_id is not None)) for r in documents]
+        for kind in ("staff","location"):
+            rows.extend(content.legacy(item,kind,names[kind,item.employee_id if kind=="staff" else item.location_id],(item.employee_id if kind=="staff" else item.location_id) in managed[kind]) for item in repo.legacy_sources(db,company,kind,allowed[kind]))
+        if search:rows=[r for r in rows if search.casefold() in (r["title"]+" "+r["owner_name"]+" "+r["document_type"]).casefold()]
+        owners={plural:[dict(id=r.id,name=r.name,can_manage=r.id in managed[kind]) for r in choices[kind]] for kind,plural in (("client","clients"),("location","locations"),("staff","staff"))}
+        rows.sort(key=lambda r:(r["title"].casefold(),r["owner_type"],r["owner_id"],r["id"] or 0,r["source_id"] or 0))
+        return dict(records=rows[offset:offset+100],has_more=len(rows)>offset+100,offset=offset,owners=owners,statement=content.CONSENT)
 
 
 def audit(db,user,row,action,details):

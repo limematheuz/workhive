@@ -124,7 +124,13 @@ def require_feature(db: Session, company: Company, code: str) -> None:
 
 def require_company_feature(db: Session, *, company_id: int, code: str) -> None:
     """Enforce a feature without leaking a company record across tenant boundaries."""
-    company = entitlement_repo.get_company(db, company_id=company_id)
+    from app.services.authorization_read_cache import cached_authz_read
+
+    company = cached_authz_read(
+        db,
+        ("company", company_id),
+        lambda: entitlement_repo.get_company(db, company_id=company_id),
+    )
     if company is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -140,7 +146,13 @@ def company_feature_enabled(db: Session, *, company_id: int, code: str) -> bool:
     same commercial access as an interactive request. Missing companies are
     treated as disabled so a stale queued job cannot revive access.
     """
-    company = entitlement_repo.get_company(db, company_id=company_id)
+    from app.services.authorization_read_cache import cached_authz_read
+
+    company = cached_authz_read(
+        db,
+        ("company", company_id),
+        lambda: entitlement_repo.get_company(db, company_id=company_id),
+    )
     return bool(company and entitlement_value(db, company, code) is True)
 
 

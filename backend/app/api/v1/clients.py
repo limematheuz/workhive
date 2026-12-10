@@ -13,6 +13,7 @@ from app.services import (
     client_authorization_service,
     client_service,
 )
+from app.services.authorization_read_cache import authorization_read_cache
 from app.schemas.client import (
     ClientCreate,
     ClientAccessResponse,
@@ -61,30 +62,32 @@ async def read_client_access(
     db: AsyncSession = Depends(get_async_db),
     current_user: User = AsyncActiveUser,
 ):
-    return await db.run_sync(
-        lambda sync_db: ClientAccessResponse(
-            can_read_clients=client_authorization_service.has_client_capability(
-                sync_db,
-                current_user,
-                client_authorization_service.CAPABILITY_CLIENTS_READ,
-            ),
-            can_manage_clients=client_authorization_service.has_client_capability(
-                sync_db,
-                current_user,
-                client_authorization_service.CAPABILITY_CLIENTS_MANAGE,
-            ),
-            can_read_commercial_follow_ups=client_authorization_service.has_client_capability(
-                sync_db,
-                current_user,
-                client_authorization_service.CAPABILITY_COMMERCIAL_FOLLOW_UPS_READ,
-            ),
-            can_manage_commercial_follow_ups=client_authorization_service.has_client_capability(
-                sync_db,
-                current_user,
-                client_authorization_service.CAPABILITY_COMMERCIAL_FOLLOW_UPS_MANAGE,
-            ),
-        )
-    )
+    def _read(sync_db: Session) -> ClientAccessResponse:
+        with authorization_read_cache(sync_db):
+            return ClientAccessResponse(
+                can_read_clients=client_authorization_service.has_client_capability(
+                    sync_db,
+                    current_user,
+                    client_authorization_service.CAPABILITY_CLIENTS_READ,
+                ),
+                can_manage_clients=client_authorization_service.has_client_capability(
+                    sync_db,
+                    current_user,
+                    client_authorization_service.CAPABILITY_CLIENTS_MANAGE,
+                ),
+                can_read_commercial_follow_ups=client_authorization_service.has_client_capability(
+                    sync_db,
+                    current_user,
+                    client_authorization_service.CAPABILITY_COMMERCIAL_FOLLOW_UPS_READ,
+                ),
+                can_manage_commercial_follow_ups=client_authorization_service.has_client_capability(
+                    sync_db,
+                    current_user,
+                    client_authorization_service.CAPABILITY_COMMERCIAL_FOLLOW_UPS_MANAGE,
+                ),
+            )
+
+    return await db.run_sync(_read)
 
 
 @router.get("/portfolio", response_model=list[ClientPortfolioItemResponse])

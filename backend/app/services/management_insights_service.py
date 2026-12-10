@@ -5,6 +5,7 @@ from itertools import groupby
 from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from app.repositories import management_insights as repo,service_hours as hours_repo,customer_payment as payment_repo
+from app.services.authorization_read_cache import authorization_read_cache
 from app.services.organization_authorization_service import require_capability,has_capability,permitted_location_ids
 from app.services.user_scope import require_company_context
 from app.services.client_profitability_service import get_client_profitability
@@ -52,38 +53,39 @@ def domain_scope(db,user,permission):
 
 
 def read(db,user,month=None,period="month"):
-    company=require_company_context(user)
-    require_capability(db,user,"finance.read");require_capability(db,user,"labor_costs.read")
-    reference,start,end=period_dates(month,period,preferences(db,company)["timezone"])
-    profit=get_client_profitability(db,company,period=period,reference_date=reference)
-    from app.repositories.transaction_currency import exchange_difference
-    current=profit.current;previous=profit.previous
-    revenue=money(current.revenue_base_amount+current.unlinked_historical_sales_base_amount)
-    costs=money(current.direct_cost_base_amount+current.unassigned_expense_base_amount+current.unassigned_material_cost_base_amount)
-    prior=money(previous.revenue_base_amount+previous.unlinked_historical_sales_base_amount)
-    payments=Decimal(str(repo.received(db,company,start,end)))
-    invoices=repo.open_invoices(db,company);allocated=payment_repo.allocated_amounts_for_invoices(db,company_id=company,invoice_ids=[invoice.id for invoice in invoices])
-    outstanding=money(sum((max(ZERO,Decimal(str(invoice.total_amount))-allocated.get(invoice.id,ZERO)) for invoice in invoices),ZERO))
-    result=dict(period=period,month=reference.strftime("%Y-%m"),timezone="UTC",starts_at=start,ends_at=end,as_of=datetime.now(timezone.utc),
-        finance=dict(revenue_base=revenue,registered_expense_and_material_cost=costs,recorded_balance=money(revenue-costs),previous_revenue_base=prior,
-            revenue_change_percent=money((revenue-prior)/prior*100) if prior else None,received_with_tax=money(payments),outstanding_with_tax=outstanding,
-            realized_exchange_difference=money(Decimal(str(exchange_difference(db,company,start,end)))),unpaid_invoice_count=len(invoices),unknown_material_consumptions=repo.unknown_materials(db,company,start,end),
-            clients=[row.model_dump() for row in sorted(current.clients,key=lambda row:row.revenue_base_amount,reverse=True)[:8]]),
-        operations=None,time=None,quality=None,pipeline=None)
-    work_allowed,allowed=domain_scope(db,user,"work.read")
-    if work_allowed:
-        states=Counter();locations=set();jobs=0
-        for task in repo.tasks(db,company,start,end,allowed):
-            if task.status=="rejected":continue
-            states[task.status]+=1;locations.add(task.location_id);jobs+=1
-        planned_minutes=0;people=set()
-        for shift in repo.shifts(db,company,start,end,allowed):
-            planned_minutes+=max(0,(min(utc(shift.ends_at),end)-max(utc(shift.starts_at),start)).total_seconds()/60);people.add(shift.employee_id)
-        result["operations"]=dict(scheduled_jobs=jobs,current_statuses=dict(states),unique_locations=len(locations),scheduled_people=len(people),planned_person_hours=money(Decimal(str(planned_minutes))/60),completed_unbilled=repo.unbilled_count(db,company,allowed))
-    time_allowed,_=domain_scope(db,user,"time.read")
-    if time_allowed:result["time"]=time_totals(db,user,company,start,end)
-    quality_allowed,quality_locations=domain_scope(db,user,"quality.incidents.read")
-    if quality_allowed:
-        result["quality"]=dict(open_incidents=repo.open_incidents(db,company,quality_locations))
-    if has_capability(db,user,"commercial.follow_ups.read"):result["pipeline"]={stage:count for stage,count in repo.pipeline(db,company)}
-    return result
+    with authorization_read_cache(db):
+        company=require_company_context(user)
+        require_capability(db,user,"finance.read");require_capability(db,user,"labor_costs.read")
+        reference,start,end=period_dates(month,period,preferences(db,company)["timezone"])
+        profit=get_client_profitability(db,company,period=period,reference_date=reference)
+        from app.repositories.transaction_currency import exchange_difference
+        current=profit.current;previous=profit.previous
+        revenue=money(current.revenue_base_amount+current.unlinked_historical_sales_base_amount)
+        costs=money(current.direct_cost_base_amount+current.unassigned_expense_base_amount+current.unassigned_material_cost_base_amount)
+        prior=money(previous.revenue_base_amount+previous.unlinked_historical_sales_base_amount)
+        payments=Decimal(str(repo.received(db,company,start,end)))
+        invoices=repo.open_invoices(db,company);allocated=payment_repo.allocated_amounts_for_invoices(db,company_id=company,invoice_ids=[invoice.id for invoice in invoices])
+        outstanding=money(sum((max(ZERO,Decimal(str(invoice.total_amount))-allocated.get(invoice.id,ZERO)) for invoice in invoices),ZERO))
+        result=dict(period=period,month=reference.strftime("%Y-%m"),timezone="UTC",starts_at=start,ends_at=end,as_of=datetime.now(timezone.utc),
+            finance=dict(revenue_base=revenue,registered_expense_and_material_cost=costs,recorded_balance=money(revenue-costs),previous_revenue_base=prior,
+                revenue_change_percent=money((revenue-prior)/prior*100) if prior else None,received_with_tax=money(payments),outstanding_with_tax=outstanding,
+                realized_exchange_difference=money(Decimal(str(exchange_difference(db,company,start,end)))),unpaid_invoice_count=len(invoices),unknown_material_consumptions=repo.unknown_materials(db,company,start,end),
+                clients=[row.model_dump() for row in sorted(current.clients,key=lambda row:row.revenue_base_amount,reverse=True)[:8]]),
+            operations=None,time=None,quality=None,pipeline=None)
+        work_allowed,allowed=domain_scope(db,user,"work.read")
+        if work_allowed:
+            states=Counter();locations=set();jobs=0
+            for task in repo.tasks(db,company,start,end,allowed):
+                if task.status=="rejected":continue
+                states[task.status]+=1;locations.add(task.location_id);jobs+=1
+            planned_minutes=0;people=set()
+            for shift in repo.shifts(db,company,start,end,allowed):
+                planned_minutes+=max(0,(min(utc(shift.ends_at),end)-max(utc(shift.starts_at),start)).total_seconds()/60);people.add(shift.employee_id)
+            result["operations"]=dict(scheduled_jobs=jobs,current_statuses=dict(states),unique_locations=len(locations),scheduled_people=len(people),planned_person_hours=money(Decimal(str(planned_minutes))/60),completed_unbilled=repo.unbilled_count(db,company,allowed))
+        time_allowed,_=domain_scope(db,user,"time.read")
+        if time_allowed:result["time"]=time_totals(db,user,company,start,end)
+        quality_allowed,quality_locations=domain_scope(db,user,"quality.incidents.read")
+        if quality_allowed:
+            result["quality"]=dict(open_incidents=repo.open_incidents(db,company,quality_locations))
+        if has_capability(db,user,"commercial.follow_ups.read"):result["pipeline"]={stage:count for stage,count in repo.pipeline(db,company)}
+        return result
