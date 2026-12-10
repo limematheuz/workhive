@@ -61,6 +61,16 @@ Platform instructions and the user's current request still take precedence. When
 
 ## Performance
 
+**Performance is a merge requirement, not a nicety.** A change that violates any rule below must not be merged, even if functionally correct. Reviewers and agents must reject it, and "it is fast enough on my data" is not an accepted justification: assume 10× more rows, locations, members, and concurrent tabs than the local database holds.
+
+Budgets (enforced by tests, not by good intentions):
+
+- An authenticated read endpoint on the critical path (`/users/me`, `*/access`, workspace summaries, list endpoints used by the dashboard shell) must stay within a fixed SQL query budget that does not grow with row count (target ≤ 15 queries; any higher budget needs a written justification in the test).
+- Every new or changed read endpoint of those kinds must ship with a query-budget regression test that counts SQL statements, using the existing `test_endpoint_query_budgets.py` pattern.
+- Opening any dashboard screen must not issue the same request twice, nor more than one request per independent resource.
+
+Rules:
+
 - Authorization, identity, and summary reads (`/users/me`, `*/access`, workspace summaries) sit on the critical path and must resolve the principal, memberships, entitlements, and grants once per request; never call a policy or feature resolver inside a per-capability or per-row loop without a request-scoped read context.
 - List response builders (`build_*_responses`) must keep query counts `O(1)` with respect to row count and never issue per-item authorization or feature queries; cover summary and list endpoints with bounded-query regression tests.
 - Shared layout components (headers, sidebars, providers, notification panels) must not trigger redundant full-list reloads across screens; load heavy detail feeds on demand where possible and reuse shared in-flight reads instead of duplicating identical requests.
@@ -68,7 +78,9 @@ Platform instructions and the user's current request still take precedence. When
 - Parallelize independent frontend reads with `Promise.all` / `Promise.allSettled` instead of sequential `await` waterfalls.
 - Route recurring background refreshes through `useBackgroundPolling` (paired with real-time invalidation where available) rather than raw `setInterval` timers, pausing while hidden and avoiding intervals below 5 seconds outside justified live operational views.
 - Local Docker development configuration must mirror production connection pooling so concurrency bottlenecks surface early, and container health checks must probe lightweight static endpoints rather than SSR-rendered pages.
-- Before publishing shared layout, identity, or summary changes, verify live request counts, SQL query counts, and latency across affected dashboard routes.
+- Before publishing shared layout, identity, or summary changes, verify live request counts, SQL query counts, and latency across affected dashboard routes, and report the measured before/after numbers in the pull request.
+- When a slowness report arrives, measure first (SQL statement counts per endpoint, request counts per screen, container CPU) and fix the root cause; do not mask it with larger timeouts, extra caching of authorization decisions across requests, or by weakening an authorization check.
+- Request-scoped read caches (`authorization_read_cache`) may only memoize reads inside a single request; never cache authorization decisions across requests or users.
 
 ## Validation
 
