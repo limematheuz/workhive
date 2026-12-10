@@ -59,6 +59,15 @@ Platform instructions and the user's current request still take precedence. When
 8. Before committing, inspect the exact staged file list. Stage explicit implementation paths instead of staging the whole working tree when private or unrelated files may exist.
 9. Before publishing, verify that the commit contains only authorized material and that local and remote state match the intended result.
 
+## Performance
+
+- Authorization and summary reads must resolve the principal, memberships, entitlements, and grants once per request; never call a policy resolver inside a per-capability or per-row loop without a request-scoped read context, and cover new summary or list endpoints with a bounded-query test.
+- Shared layout components (headers, sidebars, providers, notification panels) must not trigger redundant full-list reloads across screens; load heavy detail feeds on demand where possible and reuse shared in-flight reads instead of duplicating identical requests.
+- Never depend on whole mutable entity or context objects (such as `user`) in data-fetching `useEffect` hooks; depend on stable primitive identifiers.
+- Background polling must pause while hidden, avoid intervals below 5 seconds outside justified live operational views, and never duplicate active real-time invalidations.
+- Local Docker development configuration must mirror production connection pooling so concurrency bottlenecks are visible early, and container health checks must probe lightweight endpoints rather than SSR-rendered pages.
+- Before publishing shared layout or summary changes, verify the live request count and latency when opening a dashboard screen.
+
 ## Validation
 
 - Before pushing a branch or opening or updating a pull request, run the applicable checks below locally, including the relevant dependency audit and a frozen-lockfile installation when dependencies or lockfiles change. Fix failures before publishing; report any check that cannot run and its blocker.
