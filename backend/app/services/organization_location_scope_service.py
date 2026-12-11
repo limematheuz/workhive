@@ -2,7 +2,11 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.company_membership import CompanyMembership
-from app.repositories import organization as organization_repo
+from app.services.authorization_read_cache import (
+    cached_has_permission_in_scope,
+    cached_list_location_ids_for_organization_scopes,
+    cached_list_permission_scope_ids,
+)
 from app.services.organization_permission_policy import is_system_only_permission
 
 
@@ -21,10 +25,10 @@ def resolve_permitted_location_ids(
     """
 
     system_only = is_system_only_permission(capability)
-    if organization_repo.has_permission_in_scope(
+    if cached_has_permission_in_scope(
         db,
         company_id=company_id,
-        membership_id=membership.id,
+        membership=membership,
         permission_code=capability,
         scope_type="company",
         scope_id=company_id,
@@ -33,37 +37,37 @@ def resolve_permitted_location_ids(
         return None
 
     location_ids = set(
-        organization_repo.list_permission_scope_ids(
+        cached_list_permission_scope_ids(
             db,
             company_id=company_id,
-            membership_id=membership.id,
+            membership=membership,
             permission_code=capability,
             scope_type="location",
             require_system_profile=system_only,
         )
     )
     department_ids = set(
-        organization_repo.list_permission_scope_ids(
+        cached_list_permission_scope_ids(
             db,
             company_id=company_id,
-            membership_id=membership.id,
+            membership=membership,
             permission_code=capability,
             scope_type="department",
             require_system_profile=system_only,
         )
     )
     team_ids = set(
-        organization_repo.list_permission_scope_ids(
+        cached_list_permission_scope_ids(
             db,
             company_id=company_id,
-            membership_id=membership.id,
+            membership=membership,
             permission_code=capability,
             scope_type="team",
             require_system_profile=system_only,
         )
     )
     location_ids.update(
-        organization_repo.list_location_ids_for_organization_scopes(
+        cached_list_location_ids_for_organization_scopes(
             db,
             company_id=company_id,
             department_ids=department_ids,

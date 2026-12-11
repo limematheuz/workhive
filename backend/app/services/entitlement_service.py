@@ -70,29 +70,36 @@ def _value_from_override(override: CompanyEntitlementOverride) -> EntitlementVal
 def resolve_effective_entitlements(
     db: Session, company: Company, *, now: datetime | None = None
 ) -> EffectiveEntitlements:
-    current_time = now or _utcnow()
-    subscription = entitlement_repo.get_latest_company_subscription(
-        db, company_id=company.id
-    )
-    if subscription and subscription.plan:
-        values = {
-            item.code: _value_from_entitlement(item)
-            for item in subscription.plan.entitlements
-        }
-        plan_code = subscription.plan.code
-        source = "subscription"
-    else:
-        plan_code = legacy_plan_code(company.subscription_plan)
-        values = default_plan_values(plan_code)
-        source = "legacy_subscription"
-    seen_codes: set[str] = set()
-    for override in entitlement_repo.list_active_overrides(
-        db, company_id=company.id, now=current_time
-    ):
-        if override.code not in seen_codes:
-            values[override.code] = _value_from_override(override)
-            seen_codes.add(override.code)
-    return EffectiveEntitlements(plan_code=plan_code, values=values, source=source)
+    def _load() -> EffectiveEntitlements:
+        current_time = now or _utcnow()
+        subscription = entitlement_repo.get_latest_company_subscription(
+            db, company_id=company.id
+        )
+        if subscription and subscription.plan:
+            values = {
+                item.code: _value_from_entitlement(item)
+                for item in subscription.plan.entitlements
+            }
+            plan_code = subscription.plan.code
+            source = "subscription"
+        else:
+            plan_code = legacy_plan_code(company.subscription_plan)
+            values = default_plan_values(plan_code)
+            source = "legacy_subscription"
+        seen_codes: set[str] = set()
+        for override in entitlement_repo.list_active_overrides(
+            db, company_id=company.id, now=current_time
+        ):
+            if override.code not in seen_codes:
+                values[override.code] = _value_from_override(override)
+                seen_codes.add(override.code)
+        return EffectiveEntitlements(plan_code=plan_code, values=values, source=source)
+
+    if now is None:
+        from app.services.authorization_read_cache import cached_authz_read
+
+        return cached_authz_read(db, ("effective_entitlements", company.id), _load)
+    return _load()
 
 
 def entitlement_value(
@@ -117,7 +124,13 @@ def require_feature(db: Session, company: Company, code: str) -> None:
 
 def require_company_feature(db: Session, *, company_id: int, code: str) -> None:
     """Enforce a feature without leaking a company record across tenant boundaries."""
-    company = entitlement_repo.get_company(db, company_id=company_id)
+    from app.services.authorization_read_cache import cached_authz_read
+
+    company = cached_authz_read(
+        db,
+        ("company", company_id),
+        lambda: entitlement_repo.get_company(db, company_id=company_id),
+    )
     if company is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -133,7 +146,13 @@ def company_feature_enabled(db: Session, *, company_id: int, code: str) -> bool:
     same commercial access as an interactive request. Missing companies are
     treated as disabled so a stale queued job cannot revive access.
     """
-    company = entitlement_repo.get_company(db, company_id=company_id)
+    from app.services.authorization_read_cache import cached_authz_read
+
+    company = cached_authz_read(
+        db,
+        ("company", company_id),
+        lambda: entitlement_repo.get_company(db, company_id=company_id),
+    )
     return bool(company and entitlement_value(db, company, code) is True)
 
 

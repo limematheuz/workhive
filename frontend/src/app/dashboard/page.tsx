@@ -52,15 +52,18 @@ function OperationalHome() {
         if (!userIsPlatformSuperadmin) void loadDashboardData();
     });
 
+    const userId = user?.id;
+    const userRoleName = user?.role?.name;
+
     useEffect(() => {
         const checkTour = () => {
-            if (!user) return;
+            if (!userId) return;
 
-            const isAdmin = user.role?.name === "admin" || user.role?.name === "superadmin";
+            const isAdmin = userRoleName === "admin" || userRoleName === "superadmin";
             if (!isAdmin) return;
 
-            const userOnboardingKey = `workhive_onboarding_done_${user.id}`;
-            const userTourKey = `workhive_guided_tour_done_${user.id}`;
+            const userOnboardingKey = `workhive_onboarding_done_${userId}`;
+            const userTourKey = `workhive_guided_tour_done_${userId}`;
 
             const onboardingDone = localStorage.getItem(userOnboardingKey) === "true";
             const tourDone = localStorage.getItem(userTourKey) === "true";
@@ -75,7 +78,7 @@ function OperationalHome() {
 
         window.addEventListener("workhive_onboarding_completed", checkTour);
         return () => window.removeEventListener("workhive_onboarding_completed", checkTour);
-    }, [user]);
+    }, [userId, userRoleName]);
 
     if (loadingUser || (loadingData && tasks.length === 0)) {
         return (

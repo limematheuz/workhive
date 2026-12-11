@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.models.company_membership import CompanyMembership
 from app.models.user import User
 from app.repositories import organization as organization_repo
+from app.services.authorization_read_cache import cached_authz_read
 from app.services.user_scope import role_name
 
 
@@ -43,8 +44,12 @@ def has_explicit_profile_assignments(
     company_id: int,
     membership_id: int,
 ) -> bool:
-    return organization_repo.has_profile_assignment_history(
-        db, company_id=company_id, membership_id=membership_id
+    return cached_authz_read(
+        db,
+        ("has_explicit_profile_assignments", company_id, membership_id),
+        lambda: organization_repo.has_profile_assignment_history(
+            db, company_id=company_id, membership_id=membership_id
+        ),
     )
 
 

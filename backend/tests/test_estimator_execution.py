@@ -1,4 +1,5 @@
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from app.models.task_item import TaskItem
 from tests.test_client_permission_authorization import _company,_bootstrap_admin,_headers
@@ -29,7 +30,8 @@ def test_accepted_calculator_quote_prices_each_matching_visit_and_caps_total(cli
     assert scope.status_code==200,scope.text
     assert scope.json()["occurrences"]==2 and scope.json()["remaining_occurrences"]==2
     assert scope.json()["spaces"][0]["space_id"]==spaces[0]["id"]
-    payload={"work_order":{"title":"Visitas contratadas","location_id":site["id"],"service_contract_id":contract["id"],"status":"active","order_type":"recurring","recurrence_unit":"weekly","recurrence_interval":1,"scheduled_start_at":"2026-12-10T08:00:00Z"},"spaces":body["spaces"]}
+    start_day = (datetime.now(timezone.utc) + timedelta(days=1)).replace(hour=8, minute=0, second=0, microsecond=0)
+    payload={"work_order":{"title":"Visitas contratadas","location_id":site["id"],"service_contract_id":contract["id"],"status":"active","order_type":"recurring","recurrence_unit":"weekly","recurrence_interval":1,"scheduled_start_at":start_day.strftime("%Y-%m-%dT%H:%M:%SZ")},"spaces":body["spaces"]}
     created=client.post("/api/v1/service-planning",headers=headers,json=payload)
     assert created.status_code==201,created.text
     first=db.get(TaskItem,created.json()["task_id"])
@@ -46,7 +48,7 @@ def test_accepted_calculator_quote_prices_each_matching_visit_and_caps_total(cli
     remaining=client.get(f"/api/v1/service-planning/contract-scope?contract_id={contract['id']}&location_id={site['id']}",headers=headers).json()
     assert remaining["remaining_occurrences"]==0
     mismatched=deepcopy(payload);mismatched["work_order"]["order_type"]="one_off";mismatched["work_order"].pop("recurrence_unit");mismatched["work_order"].pop("recurrence_interval")
-    mismatched["work_order"]["scheduled_start_at"]="2026-12-11T08:00:00Z"
+    mismatched["work_order"]["scheduled_start_at"]=(start_day + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     mismatched["spaces"]=[{"space_id":spaces[1]["id"],"task_ids":[spaces[1]["tasks"][0]["id"]],"employee_ids":[person.id]}]
     unpriced=client.post("/api/v1/service-planning",headers=headers,json=mismatched)
     assert unpriced.status_code==201,unpriced.text

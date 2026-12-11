@@ -89,13 +89,15 @@ function useCompaniesAdminController() {
         }
     }, [companyPage, companyPageSize]);
 
+    const isPlatformAdmin = isPlatformSuperadmin(user);
+
     useEffect(() => {
-        if (userLoading || !isPlatformSuperadmin(user)) return;
+        if (userLoading || !isPlatformAdmin) return;
         const timer = window.setTimeout(() => {
             void fetchCompanies();
         }, 0);
         return () => window.clearTimeout(timer);
-    }, [fetchCompanies, user, userLoading]);
+    }, [fetchCompanies, isPlatformAdmin, userLoading]);
 
     if (!userLoading && !isPlatformSuperadmin(user)) {
         redirect("/dashboard");

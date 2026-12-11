@@ -15,6 +15,14 @@ const emptySnapshot = (): Snapshot => ({ tasks: [], locations: [], users: [], co
 export function useCalendarWorkspaceData(user: User) {
     const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
     const request = useRef({ version: 0 });
+    const fallbackUserRef = useRef(user);
+    const userId = user.id;
+    const companyId = user.company_id;
+    const roleName = user.role?.name;
+    const canManage = canManageCompanyTasks(user);
+    useEffect(() => {
+        fallbackUserRef.current = user;
+    });
     useEffect(() => {
         const pending = request.current;
         return () => { pending.version++; };
@@ -22,13 +30,13 @@ export function useCalendarWorkspaceData(user: User) {
 
     const reload = useCallback(async () => {
         const version = ++request.current.version;
-        const readContext = `calendar:${user.id}:${user.company_id}:${user.role?.name}:${version}`;
+        const readContext = `calendar:${userId}:${companyId}:${roleName}:${version}`;
         setSnapshot(current => ({ ...current, loading: true }));
         try {
             const [tasks, locations, users] = await Promise.all([
                 TaskService.getAllTaskItems({}, readContext),
                 LocationService.getLocations(undefined, readContext),
-                canManageCompanyTasks(user) ? UserService.getAssignableUsers(undefined, undefined, undefined, readContext) : Promise.resolve([user]),
+                canManage ? UserService.getAssignableUsers(undefined, undefined, undefined, readContext) : Promise.resolve([fallbackUserRef.current]),
             ]);
             if (version !== request.current.version) return;
             setSnapshot({ tasks, locations, users: users.filter(item => !isSuperadmin(item)), confirmed: true, loading: false, error: null });
@@ -37,7 +45,7 @@ export function useCalendarWorkspaceData(user: User) {
             const kind = classifyReadError(error);
             setSnapshot(current => ({ ...(kind === "denied" ? emptySnapshot() : current), loading: false, error: kind }));
         }
-    }, [user]);
+    }, [canManage, companyId, roleName, userId]);
 
     return { ...snapshot, reload };
 }

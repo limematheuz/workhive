@@ -42,18 +42,19 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
     const isClientPortal = isClientPortalRole(user?.role?.name);
     useRealtimeEvents(Boolean(user) && !isExternalPortal && !isPartnerPortal && !isClientPortal);
 
+    const userId = user?.id;
+    const userCompanyId = user?.company_id;
+    const canCheckOnboarding = Boolean(
+        user && !loading && !isPartnerPortal && !isClientPortal && shouldShowCompanyOnboarding(user),
+    );
+
     // Check if onboarding should be shown
     useEffect(() => {
-        if (!user || loading || isPartnerPortal || isClientPortal) return;
+        if (!canCheckOnboarding || !userId || userCompanyId == null) return;
         let cancelled = false;
 
-        // Accounts and admin permissions are provisioned by WorkHive.
-        if (!shouldShowCompanyOnboarding(user)) {
-            return;
-        }
-
-        const userOnboardingKey = `workhive_onboarding_done_${user.id}`;
-        const forced = localStorage.getItem(`workhive_onboarding_forced_${user.id}`) === "true";
+        const userOnboardingKey = `workhive_onboarding_done_${userId}`;
+        const forced = localStorage.getItem(`workhive_onboarding_forced_${userId}`) === "true";
 
         if (forced) {
             queueMicrotask(() => {
@@ -62,7 +63,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
             return () => { cancelled = true; };
         }
 
-        CompanyService.getCompany(user.company_id)
+        CompanyService.getCompany(userCompanyId)
             .then((company) => {
                 if (cancelled) return;
                 if (company.onboarding_completed) {
@@ -75,7 +76,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
             })
             .catch(() => {});
         return () => { cancelled = true; };
-    }, [user, loading, isClientPortal, isPartnerPortal]);
+    }, [canCheckOnboarding, userId, userCompanyId]);
 
     const handleLogout = async () => {
         try {

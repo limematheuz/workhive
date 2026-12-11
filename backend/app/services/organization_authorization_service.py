@@ -6,8 +6,10 @@ from app.models.company import Company
 from app.models.external_access_grant import ExternalAccessGrant
 from app.models.user import User
 from app.repositories import organization as organization_repo
-from app.repositories.organization_legacy_viewer_locations import (
-    list_legacy_viewer_location_ids,
+from app.services.authorization_read_cache import (
+    cached_authz_read,
+    cached_has_permission_in_scope,
+    cached_legacy_viewer_location_ids,
 )
 from app.services.entitlement_service import require_feature
 from app.services.external_access_policy import require_external_company_capability
@@ -41,25 +43,41 @@ def _require_active_company_principal(
         )
 
     company_id = require_company_context(current_user)
-    company = db.get(Company, company_id)
+    company = cached_authz_read(
+        db, ("company", company_id), lambda: db.get(Company, company_id)
+    )
     if not company:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Company not found"
         )
     feature_code = feature_code_for_capability(capability)
     if feature_code:
-        require_feature(db, company, feature_code)
-    grant = require_external_company_capability(
+        cached_authz_read(
+            db,
+            ("require_feature", company_id, feature_code),
+            lambda: require_feature(db, company, feature_code),
+        )
+    grant = cached_authz_read(
         db,
-        current_user=current_user,
-        company_id=company_id,
-        capability=capability,
+        ("external_capability", company_id, current_user.id, capability),
+        lambda: require_external_company_capability(
+            db,
+            current_user=current_user,
+            company_id=company_id,
+            capability=capability,
+        ),
     )
     if grant is not None:
         return company_id, grant
     membership = getattr(current_user,"active_membership",None)
     if membership is None or membership.company_id!=company_id or membership.user_id!=current_user.id:
-        membership = organization_repo.get_user_membership(db,company_id=company_id,user_id=current_user.id)
+        membership = cached_authz_read(
+            db,
+            ("user_membership", company_id, current_user.id),
+            lambda: organization_repo.get_user_membership(
+                db, company_id=company_id, user_id=current_user.id
+            ),
+        )
     if not membership:
         from app.services.organization_bootstrap_service import ensure_legacy_membership
 
@@ -121,15 +139,15 @@ def require_capability(
         legacy_allowed
         and scope_type == "location"
         and scope_id
-        in list_legacy_viewer_location_ids(
+        in cached_legacy_viewer_location_ids(
             db, company_id=company_id, user_id=current_user.id
         )
     ):
         return membership
-    if organization_repo.has_permission_in_scope(
+    if cached_has_permission_in_scope(
         db,
         company_id=company_id,
-        membership_id=membership.id,
+        membership=membership,
         permission_code=capability,
         scope_type=scope_type,
         scope_id=target_id,
@@ -241,7 +259,7 @@ def resolve_location_read_scope(
         membership=membership,
     ):
         if role_name(current_user) == "viewer" and (capability == "locations.read" or is_initial_worker(db,current_user)):
-            return list_legacy_viewer_location_ids(
+            return cached_legacy_viewer_location_ids(
                 db, company_id=company_id, user_id=current_user.id
             ), True
         return None, True
@@ -305,7 +323,9 @@ def resolve_location_capabilities(
             else set()
         )
         legacy_read_locations = (
-            list_legacy_viewer_location_ids(db, company_id=company_id, user_id=current_user.id)
+            cached_legacy_viewer_location_ids(
+                db, company_id=company_id, user_id=current_user.id
+            )
             if (read_capability == "locations.read" and role_name(current_user) == "viewer")
             or is_initial_worker(db, current_user)
             else None

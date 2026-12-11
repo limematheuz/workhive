@@ -2,6 +2,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models.user import User
+from app.services.authorization_read_cache import authorization_read_cache
 from app.services.organization_authorization_service import has_capability,permitted_location_ids
 from app.services.quality_workspace_access_service import quality_workspace_access
 
@@ -25,22 +26,23 @@ ORGANIZATION_CAPABILITIES = (
 
 def access_summary(db: Session, current_user: User) -> dict[str, bool]:
     """Presentation hints from the same policy that guards every operation."""
-    quality = quality_workspace_access(db, current_user)
-    summary = {}
-    for code in ORGANIZATION_CAPABILITIES:
-        if code.startswith("quality."):
-            _, section, operation = code.split(".")
-            scope = quality.sections[section]
-            summary[code] = scope.can_read if operation == "read" else scope.can_manage
-        elif code == "locations.read":
-            summary[code] = quality.can_read_locations
-        elif code.startswith(("work.","time.")):
-            try:
-                locations=permitted_location_ids(db,current_user,code)
-                summary[code]=locations is None or bool(locations)
-            except HTTPException as error:
-                if error.status_code not in {403,404}:raise
-                summary[code]=False
-        else:
-            summary[code] = has_capability(db, current_user, code)
-    return summary
+    with authorization_read_cache(db):
+        quality = quality_workspace_access(db, current_user)
+        summary = {}
+        for code in ORGANIZATION_CAPABILITIES:
+            if code.startswith("quality."):
+                _, section, operation = code.split(".")
+                scope = quality.sections[section]
+                summary[code] = scope.can_read if operation == "read" else scope.can_manage
+            elif code == "locations.read":
+                summary[code] = quality.can_read_locations
+            elif code.startswith(("work.","time.")):
+                try:
+                    locations=permitted_location_ids(db,current_user,code)
+                    summary[code]=locations is None or bool(locations)
+                except HTTPException as error:
+                    if error.status_code not in {403,404}:raise
+                    summary[code]=False
+            else:
+                summary[code] = has_capability(db, current_user, code)
+        return summary

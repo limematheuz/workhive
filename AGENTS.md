@@ -59,6 +59,29 @@ Platform instructions and the user's current request still take precedence. When
 8. Before committing, inspect the exact staged file list. Stage explicit implementation paths instead of staging the whole working tree when private or unrelated files may exist.
 9. Before publishing, verify that the commit contains only authorized material and that local and remote state match the intended result.
 
+## Performance
+
+**Performance is a global merge requirement across the entire application, not a nicety for specific routes.** Every backend endpoint, portal, worker flow, background job, frontend page, modal, tab, and shared component must follow these rules. A change that violates any rule below must not be merged, even if functionally correct. Reviewers and agents must reject it, and "it is fast enough on my data" is not an accepted justification: assume 10× more rows, locations, members, and concurrent tabs than the local database holds.
+
+Global budgets (enforced by tests, not by good intentions):
+
+- Every read endpoint, summary endpoint, and list serializer across the entire backend (including admin, workspace, portal, worker, and public routes) must stay within a fixed SQL query budget that does not grow with row count (`O(1)` with respect to result size; target ≤ 15 queries for standard reads, and any higher budget requires a written justification in its test).
+- Every new or modified backend read endpoint or list serializer must ship with a query-budget regression test that counts SQL statements (following the `test_endpoint_query_budgets.py` pattern).
+- Opening or interacting with any frontend route, page, modal, drawer, or tab must not issue the same request twice, nor issue more than one request per independent resource.
+
+Global rules:
+
+- Backend authorization, identity, entitlement, and summary reads must resolve the principal, memberships, entitlements, and grants once per request; never call a policy or feature resolver inside a per-capability or per-row loop without a request-scoped read context.
+- List response builders (`build_*_responses` or equivalent serializers) must keep query counts `O(1)` with respect to row count and never issue per-item authorization, entitlement, or relationship lazy-load queries.
+- Shared layout components and providers (headers, sidebars, navigation providers, notification panels, portal shells) must not trigger redundant full-list reloads across screens; load heavy detail feeds on demand where possible and reuse shared in-flight reads instead of duplicating identical requests.
+- Never depend on whole mutable entity or context objects (such as `user`) in data-fetching `useEffect` or `useCallback` hooks anywhere in the frontend; depend on stable primitive identifiers or read latest fields via `useEffectEvent` / refs.
+- Parallelize independent frontend reads with `Promise.all` / `Promise.allSettled` instead of sequential `await` waterfalls.
+- Route every recurring frontend refresh through `useBackgroundPolling` (paired with real-time invalidation where available) rather than raw `setInterval` timers, pausing while hidden and avoiding intervals below 5 seconds outside justified live operational views.
+- Local Docker development configuration must mirror production connection pooling so concurrency bottlenecks surface early, and container health checks must probe lightweight static endpoints rather than SSR-rendered pages.
+- Before publishing any backend endpoint or frontend route/component change, verify live request counts, SQL query counts, and latency across the affected flows, and report the measured before/after numbers in the pull request.
+- When a slowness report arrives, measure first (SQL statement counts per endpoint, request counts per screen, container CPU) and fix the root cause; do not mask it with larger timeouts, extra caching of authorization decisions across requests, or by weakening an authorization check.
+- Request-scoped read caches (`authorization_read_cache`) may only memoize reads inside a single request; never cache authorization decisions across requests or users.
+
 ## Validation
 
 - Before pushing a branch or opening or updating a pull request, run the applicable checks below locally, including the relevant dependency audit and a frozen-lockfile installation when dependencies or lockfiles change. Fix failures before publishing; report any check that cannot run and its blocker.
