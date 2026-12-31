@@ -1,83 +1,19 @@
-# Production document storage
+# Documentos privados de la beta
 
-This runbook governs the S3 bucket used by WorkHive application documents:
-invoices, Facturae files, fiscal certificates owned by a company, reports, and
-uploaded media. It deliberately does not govern the backup bucket described in
-`ops/backup/README.md` and the AWS operations runbook.
+Configurar `MEDIA_STORAGE_BACKEND=local` y montar un [volumen persistente](https://northflank.com/docs/v1/application/databases-and-persistence/add-a-volume) privado en /data para el backend. Verificar que el usuario sin privilegios del contenedor puede escribir y que los archivos sobreviven a un nuevo despliegue. El disco efímero del contenedor no sirve para conservar documentos.
 
-It is safe to keep this document in Git: it contains no bucket name, account
-identifier, certificate, password, access key, or secret ARN.
+| Variable | Ruta |
+| --- | --- |
+| MEDIA_STORAGE_PATH | /data/media |
+| INVOICE_PDF_STORAGE_PATH | /data/invoices |
+| ELECTRONIC_INVOICE_STORAGE_PATH | /data/electronic-invoices |
+| FISCAL_CERTIFICATE_STORAGE_PATH | /data/fiscal-certificates |
 
-## Boundary
+El backend controla las descargas por empresa, usuario y finalidad. Nunca publicar el volumen como directorio estático. Para la firma global se admite un archivo secreto JSON de solo lectura indicado por `FACTURAE_CERTIFICATE_SECRET_FILE` con los campos `pkcs12_base64` y `password`, o el par de ruta y contraseña del certificado. No configurar ambos. En la beta dejar la firma real sin configurar.
 
-Use a dedicated private bucket for application documents. Do not reuse the
-write-only backup bucket: the application runtime has to read authorized
-documents, whereas the production backup role must stay unable to read or
-delete recovery data.
+## Copia y restauración
 
-The application stores opaque object keys and document metadata in the
-database. Authorization remains an application concern; an S3 key is never a
-public URL or a tenant permission.
-
-## Required bucket controls
-
-Before setting `MEDIA_STORAGE_BACKEND=s3` for production, configure the
-document bucket with all of the following controls:
-
-1. Block all public access and disable ACL-based ownership. No public bucket
-   policy, public ACL, website endpoint, or anonymous object access is allowed.
-2. Enable versioning. It preserves a recoverable version when an application
-   update or deletion writes a newer version or a delete marker.
-3. Enable default server-side encryption. S3-managed encryption is sufficient
-   unless a reviewed customer or compliance obligation requires a customer
-   managed key.
-4. Deny unencrypted transport at the bucket boundary. Requests must use TLS.
-5. Add a lifecycle rule that removes incomplete multipart uploads after a short
-   interval. It prevents abandoned uploads from accumulating.
-6. Do not configure automatic expiry for current fiscal or contractual
-   documents. Their retention and deletion are business and legal decisions,
-   not a storage-cost shortcut.
-7. Set a reviewed lifecycle period for noncurrent versions and delete markers.
-   Record the approved period with the fiscal/document-retention policy before
-   enabling it. A lifecycle rule must not make the only recoverable version
-   disappear before the agreed recovery window.
-
-## Runtime access
-
-Attach a dedicated production instance role to the application host. Grant it
-only the document-bucket object actions required by the configured storage
-backend, scoped to that bucket. It must not grant broad `s3:*`, access to the
-backup bucket, or the ability to remove object versions.
-
-The global Facturae signer may use a separate AWS Secrets Manager reference.
-When it is enabled, grant that same runtime role only
-`secretsmanager:GetSecretValue` for the one approved secret. The secret value
-is a JSON object with `pkcs12_base64` and `password`; configure only its
-reference in the deployment environment. Never put the PKCS#12 file or its
-password in Git, a Docker image, or the database.
-
-Use exactly one signing source: the Secrets Manager reference in production or
-the legacy filesystem certificate for local compatibility. WorkHive rejects a
-configuration that supplies both.
-
-## Deployment verification
-
-After an authorized infrastructure change, validate from the production runtime
-without printing its environment:
-
-1. Confirm the document bucket has public-access blocking, versioning,
-   encryption, TLS-only access, and the reviewed lifecycle rules.
-2. Confirm the runtime role can write and read a test object in the document
-   bucket but cannot access backup objects or object versions.
-3. Generate an authorized invoice PDF and unsigned Facturae document, then
-   download both through WorkHive and compare their recorded hashes.
-4. If global Facturae signing is enabled, issue one controlled signed document.
-   Confirm the result is signed and that logs contain neither the certificate
-   material nor its password.
-5. Run the legacy-document migration in dry-run mode for one approved company.
-   Apply it only after the report, object readback, and hashes are reviewed.
-6. Record the bucket configuration and validation evidence in the private
-   production change record, never in this repository.
-
-If any check fails, leave the application on its prior document source and
-investigate before migrating production records.
+1. Detener escrituras. Desde un entorno con los clientes de PostgreSQL compatibles y acceso privado a los archivos, definir las rutas anteriores, DATABASE_URL y BACKUP_DIR. Ejecutar `backend/scripts/backup_workhive.sh` y luego `backend/scripts/verify_backup.sh DIRECTORIO`. El directorio de salida contiene datos privados en claro.
+2. Conservar una copia cifrada independiente con acceso restringido y versiones recuperables. Los scripts incluyen la base, los medios y las dos carpetas de facturas. Proteger por separado cualquier certificado heredado de /data/fiscal-certificates y los secretos de firma. No depender de una copia ubicada solo en el volumen activo.
+3. Probar primero `bash backend/scripts/test_backup_restore.sh` con Docker. Para una recuperación de ensayo emplear una base aislada y rutas vacías, comprobar el destino antes de usar `CONFIRM_RESTORE=RESTORE_WORKHIVE backend/scripts/restore_workhive.sh DIRECTORIO`. La restauración reemplaza objetos de la base de destino.
+4. Verificar integridad, acceso autorizado y denegado, descarga de PDF y XML y recuperación de certificados. No se ha configurado una tarea periódica ni verificado capacidad gratuita para copias. Resolver ambos puntos antes de utilizar información real.

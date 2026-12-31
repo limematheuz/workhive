@@ -38,9 +38,8 @@ como WorkHive Core solo cuando el caso real las exige.
 
 ## 2. Estado de publicación
 
-- ✅ Producción: `v1.7.1` (`e82ab393`), publicada desde `main` con imágenes
-  inmutables en ECR y despliegue SSM verificado. Backend, frontend, React
-  Doctor, SAST, secretos y GitGuardian terminaron correctamente.
+- Beta privada de Northflank pendiente. La publicación histórica de v1.7.1
+  no indica que exista un entorno activo.
 - ✅ Fase 4 — Ubicaciones Enterprise: validación visual autenticada local
   completada el 11 de octubre con los recorridos completos, perfiles Admin,
   Manager y Viewer, SSE y limpieza de datos QA. Los correctivos locales
@@ -284,20 +283,9 @@ como WorkHive Core solo cuando el caso real las exige.
   verifica contenido y hash, copia y vuelve a leer el objeto antes de retirar
   solo la ruta heredada de la base; el fichero origen no se borra. Está
   cubierta localmente para PDF, XML y PKCS#12, incluido el rechazo de un hash
-  alterado. El certificado global de firma Facturae ya admite AWS Secrets
-  Manager mediante una referencia de configuración: lee un JSON con
-  `pkcs12_base64` y `password`, materializa el PKCS#12 con permisos `0600` solo
-  mientras firma y conserva el archivo como compatibilidad local. Las rutas
-  ambiguas (secreto y archivo a la vez) se rechazan y un fallo del gestor
-  devuelve un `503` genérico sin filtrar material sensible. Falta crear el
-  secreto real, limitar el rol de producción a `secretsmanager:GetSecretValue`
-  sobre ese secreto, ejecutar la migración controlada sobre datos reales y
-  confirmar la retención/versionado y copia verificable del bucket de
-  producción. La separación entre el bucket de documentos y el bucket de
-  backups, junto con sus controles de acceso, versionado, ciclo de vida y
-  validación, está preparada en
-  `docs/operations/PRODUCTION_DOCUMENT_STORAGE_RUNBOOK.md`; sigue pendiente
-  aplicarla y verificarla en AWS.
+  alterado. La firma global admite un secreto JSON montado o un certificado
+  local. Pendiente verificar persistencia, retención y restauración según
+  `docs/operations/PRODUCTION_DOCUMENT_STORAGE_RUNBOOK.md` antes de usar datos reales.
   `backend/storage` es solo dato local ignorado por Git, no una fuente de
   verdad ni un lugar para secretos.
 

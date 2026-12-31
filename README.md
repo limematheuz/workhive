@@ -99,7 +99,7 @@ desarrollo solo publica `localhost:3000` y `localhost:8000`; PostgreSQL conserva
 la configuración de puerto que ya tuviera tu contenedor local.
 
 El Compose conserva las credenciales de tu `backend/.env` fuera de Git y usa la
-PostgreSQL local ya configurada allí. Stripe, AWS, Google Calendar y VeriFactu
+PostgreSQL local ya configurada allí. Stripe, Google Calendar y VeriFactu
 se desactivan durante este arranque. El formulario de contacto permanece desactivado
 por defecto. Para probarlo con un servidor SMTP autorizado, configura
 `EMAIL_ENABLED=true`, `CONTACT_FORM_ENABLED=true`, `SMTP_HOST`, `SMTP_FROM_EMAIL`
@@ -163,7 +163,7 @@ para las reglas que CI impone sobre tamaño y separación de capas.
 No se versionan contraseñas, tokens, certificados, claves privadas, backups ni
 archivos de entorno reales.
 
-## Releases
+## Versionado
 
 Prepara una nueva versión desde una rama limpia:
 
@@ -172,23 +172,16 @@ pnpm release:prepare 1.3.3
 pnpm release:verify
 ```
 
-Después de mergear la PR de release, actualiza `main` y crea el tag anotado e
-inmutable con un único comando seguro:
+Después de mergear la PR, Northflank puede desplegar automáticamente el commit
+de `main`. No se crean ni se necesitan tags de Git para publicar en producción.
 
 ```bash
 git switch main
 git pull --ff-only origin main
-pnpm release:tag
 ```
 
-`release:tag` se niega a ejecutarse fuera de `main`, con cambios locales, si
-`main` no coincide con GitHub o si el tag ya existe. Cada merge a `main` publica
-las imágenes del SHA exacto y queda pendiente de aprobación en `production`
-antes de desplegar. Las Actions **Publish release images to ECR** y **Deploy
-reviewed release to production** se conservan para releases semánticas y
-rollbacks deliberados. Consulta el documento de
-[versionado de releases](docs/operations/RELEASE_VERSIONING.md) para el flujo
-completo de producción y rollback.
+Las Actions de GitHub se limitan a CI, seguridad y comprobaciones de calidad.
+Consulta la [guía de despliegue en Northflank](docs/operations/PRODUCTION_DELIVERY_GUIDE.md).
 
 ## WIP
 
@@ -285,7 +278,7 @@ development stack publishes only `localhost:3000` and `localhost:8000`;
 PostgreSQL keeps whatever port configuration the existing local container had.
 
 The development Compose keeps your `backend/.env` credentials outside Git and
-uses the existing local PostgreSQL configured there. Stripe, AWS, Google Calendar,
+uses the existing local PostgreSQL configured there. Stripe, Google Calendar,
 and VeriFactu are disabled for this start. The contact form is disabled by
 default. To test it with an authorized SMTP server, configure `EMAIL_ENABLED=true`,
 `CONTACT_FORM_ENABLED=true`, `SMTP_HOST`, `SMTP_FROM_EMAIL`, and
@@ -336,7 +329,7 @@ docker compose -f docker-compose.dev.yml exec frontend pnpm --dir /workspace tes
 See the [architecture guardrails](docs/engineering/ARCHITECTURE_GUARDRAILS.md)
 for CI-enforced size and layer-boundary rules.
 
-### Releases
+### Versioning
 
 Prepare a new release version from a clean branch:
 
@@ -345,22 +338,16 @@ pnpm release:prepare 1.3.3
 pnpm release:verify
 ```
 
-After the release PR is merged, update `main` and create the immutable
-annotated tag with one safe command:
+After the pull request is merged, Northflank can deploy the commit from `main`.
+Git tags are not created or required for production deployments.
 
 ```bash
 git switch main
 git pull --ff-only origin main
-pnpm release:tag
 ```
 
-`release:tag` refuses to run from another branch, with uncommitted changes,
-when `main` is out of sync with GitHub, or when the tag already exists. Every
-merge to `main` publishes the exact SHA images and waits for `production`
-approval before deploying. **Publish release images to ECR** and **Deploy
-reviewed release to production** remain available for semantic releases and
-deliberate rollbacks. See [release versioning](docs/operations/RELEASE_VERSIONING.md)
-for the complete production flow and rollback procedure.
+GitHub Actions are limited to CI, security, and quality checks. See the
+[Northflank deployment guide](docs/operations/PRODUCTION_DELIVERY_GUIDE.md).
 
 ### Security
 

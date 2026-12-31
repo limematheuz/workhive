@@ -17,7 +17,9 @@ done
 
 (
     cd "${backup_directory}"
-    shasum -a 256 -c SHA256SUMS
+    checksum=(sha256sum)
+    if ! command -v sha256sum >/dev/null; then checksum=(shasum -a 256); fi
+    "${checksum[@]}" -c SHA256SUMS
 )
 
 if command -v pg_restore >/dev/null 2>&1; then

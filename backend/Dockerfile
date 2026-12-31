@@ -6,6 +6,18 @@ ENV APP_VERSION=$APP_VERSION
 ENV GIT_SHA=$GIT_SHA
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    libfreetype6-dev \
+    libfribidi-dev \
+    libharfbuzz-dev \
+    libjpeg62-turbo-dev \
+    liblcms2-dev \
+    libopenjp2-7-dev \
+    libtiff-dev \
+    libwebp-dev \
+    libxcb1-dev \
+    zlib1g-dev \
     xmlsec1 \
     && rm -rf /var/lib/apt/lists/*
 

@@ -10,22 +10,24 @@ from credentials import TEST_SECRET
 from tests.private_file_assertions import assert_owner_only
 
 
-class _SecretClient:
-    def __init__(self, payload: object):
-        self.payload = payload
-        self.secret_ids: list[str] = []
+@pytest.fixture
+def secret_file(tmp_path, monkeypatch):
+    path = tmp_path / "signer.json"
+    monkeypatch.setattr(settings, "FACTURAE_CERTIFICATE_SECRET_FILE", str(path))
+    return path
 
-    def get_secret_value(self, *, SecretId: str) -> dict[str, object]:
-        self.secret_ids.append(SecretId)
-        return {"SecretString": self.payload}
+
+def test_missing_secret_fails_closed(secret_file):
+    with pytest.raises(credentials_service.FacturaeSigningCredentialsError, match="cannot be loaded"):
+        with credentials_service.facturae_signing_credentials():
+            pytest.fail("Missing secret must prevent signing")
 
 
 def test_facturae_signing_reads_a_json_secret_into_a_short_lived_private_file(
-    monkeypatch,
+    monkeypatch, secret_file,
 ):
     certificate = b"test-pkcs12-bytes"
-    secret_id = "workhive/test/facturae-signer"
-    client = _SecretClient(
+    secret_file.write_text(
         json.dumps(
             {
                 "pkcs12_base64": base64.b64encode(certificate).decode("ascii"),
@@ -33,14 +35,8 @@ def test_facturae_signing_reads_a_json_secret_into_a_short_lived_private_file(
             }
         )
     )
-    monkeypatch.setattr(settings, "FACTURAE_CERTIFICATE_SECRET_ID", secret_id)
     monkeypatch.setattr(settings, "FACTURAE_CERTIFICATE_PATH", None)
     monkeypatch.setattr(settings, "FACTURAE_CERTIFICATE_PASSWORD", None)
-    monkeypatch.setattr(
-        credentials_service,
-        "_secrets_manager_client",
-        lambda: client,
-    )
 
     assert credentials_service.signing_certificate_is_configured() is True
     with credentials_service.facturae_signing_credentials() as (path, password):
@@ -50,21 +46,11 @@ def test_facturae_signing_reads_a_json_secret_into_a_short_lived_private_file(
         assert_owner_only(temporary)
 
     assert not temporary.exists()
-    assert client.secret_ids == [secret_id]
+    assert secret_file.is_file()
 
 
-def test_facturae_signing_rejects_an_invalid_secret_without_exposing_it(monkeypatch):
-    client = _SecretClient(json.dumps({"pkcs12_base64": "not base64", "password": ""}))
-    monkeypatch.setattr(
-        settings,
-        "FACTURAE_CERTIFICATE_SECRET_ID",
-        "workhive/test/invalid",
-    )
-    monkeypatch.setattr(
-        credentials_service,
-        "_secrets_manager_client",
-        lambda: client,
-    )
+def test_facturae_signing_rejects_an_invalid_secret_without_exposing_it(secret_file):
+    secret_file.write_text(json.dumps({"pkcs12_base64": "not base64", "password": ""}))
 
     with pytest.raises(credentials_service.FacturaeSigningCredentialsError) as error:
         with credentials_service.facturae_signing_credentials():
@@ -78,7 +64,7 @@ def test_facturae_signing_keeps_the_existing_filesystem_source_as_fallback(
 ):
     certificate = tmp_path / "facturae.p12"
     certificate.write_bytes(b"existing-test-certificate")
-    monkeypatch.setattr(settings, "FACTURAE_CERTIFICATE_SECRET_ID", None)
+    monkeypatch.setattr(settings, "FACTURAE_CERTIFICATE_SECRET_FILE", None)
     monkeypatch.setattr(settings, "FACTURAE_CERTIFICATE_PATH", str(certificate))
     monkeypatch.setattr(settings, "FACTURAE_CERTIFICATE_PASSWORD", TEST_SECRET)
 
@@ -88,11 +74,9 @@ def test_facturae_signing_keeps_the_existing_filesystem_source_as_fallback(
         assert password == TEST_SECRET
 
 
-def test_facturae_signing_never_writes_a_secret_when_private_permissions_fail(monkeypatch):
+def test_facturae_signing_never_writes_a_secret_when_private_permissions_fail(monkeypatch, secret_file):
     certificate = b"private-certificate-bytes"
-    client = _SecretClient(json.dumps({"pkcs12_base64": base64.b64encode(certificate).decode("ascii"), "password": TEST_SECRET}))
-    monkeypatch.setattr(settings, "FACTURAE_CERTIFICATE_SECRET_ID", "workhive/test/private-protection")
-    monkeypatch.setattr(credentials_service, "_secrets_manager_client", lambda: client)
+    secret_file.write_text(json.dumps({"pkcs12_base64": base64.b64encode(certificate).decode("ascii"), "password": TEST_SECRET}))
     created = []
 
     def denied(path):

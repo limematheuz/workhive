@@ -14,7 +14,7 @@ backup_root="${BACKUP_DIR:-./backups}"
 pdf_storage="${INVOICE_PDF_STORAGE_PATH:-$HOME/.local/share/workhive/invoices}"
 electronic_invoice_storage="${ELECTRONIC_INVOICE_STORAGE_PATH:-$HOME/.local/share/workhive/electronic-invoices}"
 media_storage="${MEDIA_STORAGE_PATH:-$HOME/.local/share/workhive/media}"
-media_backend="${MEDIA_STORAGE_BACKEND:-local}"
+[[ "${MEDIA_STORAGE_BACKEND:-local}" == local ]] || { echo "Unsupported storage" >&2; exit 1; }
 retention_days="${BACKUP_RETENTION_DAYS:-30}"
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 destination="${backup_root}/${timestamp}"
@@ -48,17 +48,13 @@ archive_directory \
     "${electronic_invoice_storage}" \
     "${destination}/electronic-invoices.tar.gz"
 
-if [[ "${media_backend}" == "local" ]]; then
-    archive_directory "${media_storage}" "${destination}/media.tar.gz"
-else
-    tar -czf "${destination}/media.tar.gz" --files-from /dev/null
-    echo "Persistent media and fiscal documents use S3; configure bucket versioning and replication separately." \
-        > "${destination}/S3_OBJECT_STORAGE_BACKUP_REQUIRED.txt"
-fi
+archive_directory "${media_storage}" "${destination}/media.tar.gz"
 
 (
     cd "${destination}"
-    shasum -a 256 \
+    checksum=(sha256sum)
+    if ! command -v sha256sum >/dev/null; then checksum=(shasum -a 256); fi
+    "${checksum[@]}" \
         database.dump \
         invoice-pdfs.tar.gz \
         electronic-invoices.tar.gz \

@@ -19,7 +19,7 @@ class FacturaeSigningCredentialsError(RuntimeError):
 
 def signing_certificate_is_configured() -> bool:
     """Report configuration only; never fetch a secret during a read request."""
-    if settings.FACTURAE_CERTIFICATE_SECRET_ID:
+    if settings.FACTURAE_CERTIFICATE_SECRET_FILE:
         return True
     certificate_path = settings.facturae_certificate_path
     return bool(
@@ -29,31 +29,12 @@ def signing_certificate_is_configured() -> bool:
     )
 
 
-def _secrets_manager_client():
-    try:
-        import boto3
-    except ImportError as error:
-        raise FacturaeSigningCredentialsError(
-            "Facturae signing secret support is unavailable"
-        ) from error
-    return boto3.client(
-        "secretsmanager",
-        region_name=(settings.FACTURAE_CERTIFICATE_SECRET_REGION or settings.S3_REGION),
-    )
-
-
 def _secret_credentials() -> tuple[bytes, str]:
-    secret_id = settings.FACTURAE_CERTIFICATE_SECRET_ID
-    if not secret_id:
-        raise FacturaeSigningCredentialsError(
-            "Facturae signing secret is not configured"
-        )
+    secret_file = settings.FACTURAE_CERTIFICATE_SECRET_FILE
+    if not secret_file:
+        raise FacturaeSigningCredentialsError("Facturae signing secret is not configured")
     try:
-        response = _secrets_manager_client().get_secret_value(SecretId=secret_id)
-        encoded_payload = response.get("SecretString")
-        payload = (
-            json.loads(encoded_payload) if isinstance(encoded_payload, str) else None
-        )
+        payload = json.loads(Path(secret_file).read_text(encoding="utf-8"))
         certificate_b64 = (
             payload.get("pkcs12_base64") if isinstance(payload, dict) else None
         )
@@ -72,7 +53,7 @@ def _secret_credentials() -> tuple[bytes, str]:
         raise FacturaeSigningCredentialsError(
             "Facturae signing secret has an invalid format"
         ) from error
-    except Exception as error:
+    except OSError as error:
         raise FacturaeSigningCredentialsError(
             "Facturae signing secret cannot be loaded"
         ) from error
@@ -81,7 +62,7 @@ def _secret_credentials() -> tuple[bytes, str]:
 @contextmanager
 def facturae_signing_credentials() -> Iterator[tuple[str, str]]:
     """Yield a short-lived protected certificate path and never log its value."""
-    if not settings.FACTURAE_CERTIFICATE_SECRET_ID:
+    if not settings.FACTURAE_CERTIFICATE_SECRET_FILE:
         certificate_path = settings.facturae_certificate_path
         certificate_password = settings.facturae_certificate_password
         if (

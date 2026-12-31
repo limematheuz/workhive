@@ -18,6 +18,11 @@ fi
 
 "$(dirname "$0")/verify_backup.sh" "${backup_directory}"
 
+if [[ "${MEDIA_STORAGE_BACKEND:-local}" != local ]] || compgen -G "${backup_directory}/*_BACKUP_REQUIRED.txt" >/dev/null; then
+    echo "Restore requires a complete local document archive" >&2
+    exit 1
+fi
+
 pg_restore \
     --dbname="${DATABASE_URL}" \
     --clean \
@@ -36,15 +41,8 @@ tar -xzf \
     "${backup_directory}/electronic-invoices.tar.gz" \
     -C "${electronic_invoice_storage}"
 
-if [[ "${MEDIA_STORAGE_BACKEND:-local}" == "local" ]]; then
-    media_storage="${MEDIA_STORAGE_PATH:-$HOME/.local/share/workhive/media}"
-    mkdir -p "${media_storage}"
-    tar -xzf "${backup_directory}/media.tar.gz" -C "${media_storage}"
-elif [[ -f "${backup_directory}/S3_OBJECT_STORAGE_BACKUP_REQUIRED.txt" ]]; then
-    cat "${backup_directory}/S3_OBJECT_STORAGE_BACKUP_REQUIRED.txt"
-elif [[ -f "${backup_directory}/S3_MEDIA_BACKUP_REQUIRED.txt" ]]; then
-    # Backups created before object-stored fiscal documents used this filename.
-    cat "${backup_directory}/S3_MEDIA_BACKUP_REQUIRED.txt"
-fi
+media_storage="${MEDIA_STORAGE_PATH:-$HOME/.local/share/workhive/media}"
+mkdir -p "${media_storage}"
+tar -xzf "${backup_directory}/media.tar.gz" -C "${media_storage}"
 
 echo "Restore completed"

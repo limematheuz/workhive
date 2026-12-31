@@ -62,6 +62,14 @@ jobs:
             backend/requirements.txt
             backend/requirements-dev.txt
 
+      - name: Install Pillow build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            libfreetype6-dev libfribidi-dev libharfbuzz-dev libjpeg-dev \
+            liblcms2-dev libopenjp2-7-dev libtiff-dev libwebp-dev \
+            libxcb1-dev zlib1g-dev
+
       - name: Install backend dependencies
         run: pip install -r requirements-dev.txt
 
