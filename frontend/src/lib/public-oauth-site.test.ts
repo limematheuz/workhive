@@ -8,6 +8,14 @@ import {
     isPublicSiteHost,
     shouldRedirectPublicAppRoute,
 } from "./public-site.ts";
+import { requiresAuthenticatedSession } from "./auth-routes.ts";
+
+test("first platform enrollment is public on the app domain and canonicalized from marketing", () => {
+    assert.equal(requiresAuthenticatedSession("/platform-setup"), false);
+    assert.equal(isAppOnlyPath("/platform-setup"), true);
+    assert.equal(shouldRedirectPublicAppRoute("workhive.es", "/platform-setup", "production", "workhive.es"), true);
+    assert.equal(shouldRedirectPublicAppRoute("app.workhive.es", "/platform-setup", "production", "workhive.es"), false);
+});
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 

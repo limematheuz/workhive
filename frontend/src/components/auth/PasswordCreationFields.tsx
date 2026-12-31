@@ -25,6 +25,7 @@ type PasswordCreationFieldsProps = {
     onAcceptLegalChange?: (accepted: boolean) => void;
     idPrefix: string;
     showLegal?: boolean;
+    minLength?: number;
 };
 
 export function PasswordCreationFields({
@@ -37,6 +38,7 @@ export function PasswordCreationFields({
     onAcceptLegalChange,
     idPrefix,
     showLegal = true,
+    minLength = 8,
 }: PasswordCreationFieldsProps) {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -70,7 +72,7 @@ export function PasswordCreationFields({
                 showLabel={text.show}
                 hideLabel={text.hide}
             />
-            <PasswordStrengthChecklist password={password} locale={locale} />
+            <PasswordStrengthChecklist password={password} locale={locale} minLength={minLength} />
             <PasswordInput
                 id={`${idPrefix}-confirm-password`}
                 label={text.confirmPassword}

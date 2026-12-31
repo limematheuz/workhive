@@ -1,5 +1,16 @@
 # Equipo de plataforma
 
+El alta inicial web está disponible en `/platform-setup` del dominio de aplicación.
+El operador habilita previamente `PLATFORM_SETUP_TOKEN` en los secretos privados del
+backend con un valor aleatorio exclusivo de al menos 32 caracteres y lo entrega al
+propietario por un canal privado. El formulario pide esa clave, nombre y correo.
+Con SMTP y `EMAIL_ENABLED` configurados, envía al correo un enlace de confirmación
+válido durante 10 minutos. Ese enlace permite elegir una contraseña de al menos
+12 caracteres; el servidor marca el correo como verificado al crear la cuenta.
+Al crear la cuenta, `platform_setup` cierra la inicialización de forma
+permanente, incluso si después se elimina el usuario. Una base con un superadmin
+existente también rechaza el alta. Se puede retirar el secreto tras completar el alta.
+
 En una base nueva, un operador con acceso al backend ejecuta
 `python -m scripts.create_superadmin --email persona@empresa.es --name "Nombre completo"`
 dentro del contenedor, en una terminal interactiva. La contraseña se introduce

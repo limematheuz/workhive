@@ -35,6 +35,7 @@ export function getCanonicalAppHost(
 }
 
 const APP_ONLY_PATHS = new Set([
+    "/platform-setup",
     "/login",
     "/register",
     "/forgot-password",
