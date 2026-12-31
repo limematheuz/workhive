@@ -19,7 +19,7 @@ lxml==6.2.1
 Mako==1.4.3
 MarkupSafe==3.0.4
 packaging==26.4
-Pillow==13.0.0
+Pillow==13.1.0
 aiosqlite==0.22.1
 psycopg[binary]==3.3.9
 pycparser==3.12
