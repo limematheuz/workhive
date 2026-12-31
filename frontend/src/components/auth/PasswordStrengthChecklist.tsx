@@ -9,11 +9,12 @@ import {
 interface PasswordStrengthChecklistProps {
     password: string;
     locale?: string;
+    minLength?: number;
 }
 
-export function PasswordStrengthChecklist({ password, locale = "es" }: PasswordStrengthChecklistProps) {
-    const checks = getPasswordChecks(password, locale);
-    const strength = getPasswordStrength(password, locale);
+export function PasswordStrengthChecklist({ password, locale = "es", minLength = 8 }: PasswordStrengthChecklistProps) {
+    const checks = getPasswordChecks(password, locale, minLength);
+    const strength = getPasswordStrength(password, locale, minLength);
     const width = `${Math.max(8, (strength.score / checks.length) * 100)}%`;
 
     return (

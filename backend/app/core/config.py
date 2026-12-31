@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     DATABASE_POOL_RECYCLE_SECONDS: int = 300
     DATABASE_USE_NULL_POOL: bool | None = None
     SECRET_KEY: str
+    PLATFORM_SETUP_TOKEN: str | None = None
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 10080
     SESSION_COOKIE_NAME: str = "auth_token"
@@ -191,6 +192,16 @@ class Settings(BaseSettings):
         if normalized not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
             raise ValueError("LOG_LEVEL must be DEBUG, INFO, WARNING, ERROR, or CRITICAL")
         return normalized
+
+    @field_validator("PLATFORM_SETUP_TOKEN")
+    @classmethod
+    def validate_platform_setup_token(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        placeholders = ("example", "placeholder", "change-me", "replace", "test-secret", "your-secret")
+        if len(value) < 32 or len(set(value)) < 12 or any(word in value.lower() for word in placeholders):
+            raise ValueError("PLATFORM_SETUP_TOKEN requires a unique random secret of at least 32 characters")
+        return value
 
     @model_validator(mode="after")
     def validate_production_settings(self) -> "Settings":

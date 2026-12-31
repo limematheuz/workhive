@@ -10,11 +10,11 @@ export type PasswordScore = {
     fillClass: string;
 };
 
-export function getPasswordChecks(password: string, locale: string = "es"): PasswordCheck[] {
+export function getPasswordChecks(password: string, locale: string = "es", minLength = 8): PasswordCheck[] {
     return [
         {
-            valid: password.length >= 8,
-            label: locale === "es" ? "Mínimo 8 caracteres" : "Minimum 8 characters",
+            valid: password.length >= minLength,
+            label: locale === "es" ? `Mínimo ${minLength} caracteres` : `Minimum ${minLength} characters`,
         },
         {
             valid: /[a-z]/.test(password),
@@ -35,8 +35,8 @@ export function getPasswordChecks(password: string, locale: string = "es"): Pass
     ];
 }
 
-export function getPasswordStrength(password: string, locale: string = "es"): PasswordScore {
-    const checks = getPasswordChecks(password, locale);
+export function getPasswordStrength(password: string, locale: string = "es", minLength = 8): PasswordScore {
+    const checks = getPasswordChecks(password, locale, minLength);
     const score = checks.filter((check) => check.valid).length;
     if (score <= 2) {
         return {
@@ -62,6 +62,6 @@ export function getPasswordStrength(password: string, locale: string = "es"): Pa
     };
 }
 
-export function isStrongPassword(password: string): boolean {
-    return getPasswordChecks(password).every((check) => check.valid);
+export function isStrongPassword(password: string, minLength = 8): boolean {
+    return getPasswordChecks(password, "es", minLength).every((check) => check.valid);
 }
