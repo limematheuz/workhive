@@ -175,7 +175,8 @@ def test_classic_task_edit_preserves_allocated_scope_and_allows_ordinary_notes(c
 def test_accepted_quote_scope_allows_reassignment_and_preserves_agreed_subject(client, db):
     from test_estimator_execution import accepted_scope
     company, headers, location, spaces, person, body, contract, calculated = accepted_scope(client, db)
-    created = client.post("/api/v1/service-planning", headers=headers, json={"work_order": {"title": "Ejecución pactada", "location_id": location["id"], "service_contract_id": contract["id"], "status": "active", "scheduled_start_at": "2026-12-18T09:00:00Z"}, "spaces": body["spaces"]})
+    scheduled_start = (datetime.now(timezone.utc) + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+    created = client.post("/api/v1/service-planning", headers=headers, json={"work_order": {"title": "Ejecución pactada", "location_id": location["id"], "service_contract_id": contract["id"], "status": "active", "scheduled_start_at": scheduled_start.isoformat()}, "spaces": body["spaces"]})
     assert created.status_code == 201, created.text
     task = db.get(TaskItem, created.json()["task_id"])
     price = task.price
