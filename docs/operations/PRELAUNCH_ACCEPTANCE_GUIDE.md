@@ -666,7 +666,7 @@ de protección volumétrica hasta activar capa externa.
 | P1 | Calendario individual de cada trabajador | Un calendario Google conectado por empresa. | Diseñar consentimiento, múltiples conexiones y reglas de visibilidad antes de ampliar. |
 | P1 | VeriFactu / Facturae | Variables y almacenamiento preparados, integración desactivada. | No activar hasta certificado real, revisión fiscal/legal y pruebas de entorno oficial. |
 | P2 | Pagos/subscripciones Stripe | Desactivados. | Activar solo con productos, webhooks, conciliación y soporte definidos. |
-| P2 | Almacenamiento de medios en S3 | Producción usa almacenamiento local para medios. Backups usan bucket separado. | Evaluar S3 antes de crecer en fotos/evidencias. |
+| P0 | Documentos privados | Persistencia pendiente de validar. | Verificar copia independiente y restauración antes de usar datos reales. |
 | P2 | UX comercial de presupuesto | Envío funciona; quedan mejoras visuales. | WIP, no bloquea piloto controlado. |
 
 Un pendiente no se considera hecho por aparecer en pantalla: debe tener caso de

@@ -145,6 +145,11 @@ def test_blank_optional_null_pool_setting_is_treated_as_unset():
 def test_facturae_signing_source_rejects_ambiguous_secret_and_filesystem_settings():
     with pytest.raises(ValidationError, match="either a secret reference"):
         production_settings(
-            FACTURAE_CERTIFICATE_SECRET_ID="workhive/production/facturae",
+            FACTURAE_CERTIFICATE_SECRET_FILE="workhive/production/facturae",
             FACTURAE_CERTIFICATE_PATH="/run/secrets/facturae.p12",
         )
+
+
+def test_unknown_storage_does_not_fall_back_to_local():
+    with pytest.raises(ValidationError, match="must be local"):
+        production_settings(MEDIA_STORAGE_BACKEND="unsupported")

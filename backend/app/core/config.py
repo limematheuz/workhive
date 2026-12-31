@@ -110,15 +110,9 @@ class Settings(BaseSettings):
     FISCAL_CERTIFICATE_STORAGE_PATH: str = "~/.local/share/workhive/fiscal-certificates"
     MEDIA_STORAGE_BACKEND: str = "local"
     MEDIA_STORAGE_PATH: str = "~/.local/share/workhive/media"
-    S3_ENDPOINT_URL: str | None = None
-    S3_REGION: str = "eu-west-1"
-    S3_BUCKET: str | None = None
-    S3_ACCESS_KEY_ID: str | None = None
-    S3_SECRET_ACCESS_KEY: str | None = None
     FACTURAE_CERTIFICATE_PATH: str | None = None
     FACTURAE_CERTIFICATE_PASSWORD: str | None = None
-    FACTURAE_CERTIFICATE_SECRET_ID: str | None = None
-    FACTURAE_CERTIFICATE_SECRET_REGION: str | None = None
+    FACTURAE_CERTIFICATE_SECRET_FILE: str | None = None
 
     GOOGLE_CALENDAR_ENABLED: bool = False
     GOOGLE_CALENDAR_CLIENT_ID: str | None = None
@@ -200,7 +194,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_settings(self) -> "Settings":
-        if self.FACTURAE_CERTIFICATE_SECRET_ID and (
+        if self.FACTURAE_CERTIFICATE_SECRET_FILE and (
             self.FACTURAE_CERTIFICATE_PATH
             or self.FACTURAE_CERTIFICATE_PASSWORD
         ):
@@ -288,11 +282,6 @@ class Settings(BaseSettings):
         ):
             raise ValueError(
                 "Google Calendar requires OAuth credentials and a token encryption key"
-            )
-
-        if self.MEDIA_STORAGE_BACKEND == "s3" and not self.S3_BUCKET:
-            raise ValueError(
-                "S3 media storage requires a bucket"
             )
 
         if self.SESSION_COOKIE_SAMESITE == "none" and not self.FORCE_HTTPS:
@@ -418,8 +407,8 @@ class Settings(BaseSettings):
     @classmethod
     def validate_media_storage_backend(cls, value: str) -> str:
         normalized = value.lower()
-        if normalized not in {"local", "s3"}:
-            raise ValueError("MEDIA_STORAGE_BACKEND must be local or s3")
+        if normalized != "local":
+            raise ValueError("MEDIA_STORAGE_BACKEND must be local")
         return normalized
 
     @field_validator("VERIFACTU_ENVIRONMENT")

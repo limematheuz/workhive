@@ -78,61 +78,7 @@ class LocalObjectStorage:
         self.delete(probe_key)
 
 
-class S3ObjectStorage:
-    def __init__(self):
-        try:
-            import boto3
-        except ImportError as error:
-            raise RuntimeError(
-                "The boto3 package is required when MEDIA_STORAGE_BACKEND=s3"
-            ) from error
-
-        self.bucket = settings.S3_BUCKET or ""
-        client_options = {
-            "endpoint_url": settings.S3_ENDPOINT_URL,
-            "region_name": settings.S3_REGION,
-        }
-        if settings.S3_ACCESS_KEY_ID and settings.S3_SECRET_ACCESS_KEY:
-            client_options.update(
-                {
-                    "aws_access_key_id": settings.S3_ACCESS_KEY_ID,
-                    "aws_secret_access_key": settings.S3_SECRET_ACCESS_KEY,
-                }
-            )
-        self.client = boto3.client("s3", **client_options)
-
-    def put(self, key: str, contents: bytes, content_type: str) -> None:
-        self.client.put_object(
-            Bucket=self.bucket,
-            Key=normalize_key(key),
-            Body=contents,
-            ContentType=content_type,
-            ServerSideEncryption="AES256",
-        )
-
-    def get(self, key: str) -> StoredObject:
-        try:
-            response = self.client.get_object(
-                Bucket=self.bucket,
-                Key=normalize_key(key),
-            )
-        except self.client.exceptions.NoSuchKey as error:
-            raise ObjectNotFoundError(key) from error
-        return StoredObject(
-            contents=response["Body"].read(),
-            content_type=response.get("ContentType") or "application/octet-stream",
-        )
-
-    def delete(self, key: str) -> None:
-        self.client.delete_object(Bucket=self.bucket, Key=normalize_key(key))
-
-    def check(self) -> None:
-        self.client.head_bucket(Bucket=self.bucket)
-
-
 def get_object_storage() -> ObjectStorage:
-    if settings.MEDIA_STORAGE_BACKEND == "s3":
-        return S3ObjectStorage()
     return LocalObjectStorage(settings.MEDIA_STORAGE_PATH)
 
 
